@@ -22,28 +22,29 @@
     .panel.hidden{opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.92)}
     .panel h1{font-size:1.4rem;margin-bottom:8px;background:linear-gradient(90deg,#f5d0fe,#e879f9);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
     .panel p{color:#c4b5fd;margin-bottom:18px;font-size:.88rem;line-height:1.6}
-    input[type=text],input[type=password]{width:100%;padding:12px 14px;border-radius:11px;border:1px solid rgba(192,132,252,.35);background:rgba(10,5,22,.85);color:#fff;font-family:inherit;font-size:1rem;text-align:center;outline:none;margin-bottom:10px}
+    input[type=text]{width:100%;padding:12px 14px;border-radius:11px;border:1px solid rgba(192,132,252,.35);background:rgba(10,5,22,.85);color:#fff;font-family:inherit;font-size:1rem;text-align:center;outline:none;margin-bottom:10px}
     input:focus{border-color:#c084fc}
     .btn{width:100%;padding:12px;border-radius:11px;border:none;font-family:inherit;font-size:.95rem;font-weight:600;cursor:pointer;transition:.2s;margin-top:6px}
     .btn-primary{background:linear-gradient(135deg,#a855f7,#9333ea);color:#fff;box-shadow:0 4px 16px rgba(147,51,234,.4)}
     .btn-primary:hover{transform:translateY(-1px)}
     .btn-secondary{background:transparent;border:1px solid rgba(192,132,252,.4);color:#e9d5ff}
     .btn-secondary:hover{background:rgba(168,85,247,.12)}
-    .btn-danger{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#fca5a5}
-    #info-bar{pointer-events:auto;position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(18,8,36,.92);border:1px solid rgba(192,132,252,.3);border-radius:16px;padding:12px 18px;display:none;align-items:center;gap:12px;backdrop-filter:blur(12px);max-width:94vw;flex-wrap:wrap;justify-content:center}
+    #info-bar{pointer-events:auto;position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(18,8,36,.92);border:1px solid rgba(192,132,252,.3);border-radius:16px;padding:12px 18px;display:none;align-items:center;gap:10px;backdrop-filter:blur(12px);max-width:96vw;flex-wrap:wrap;justify-content:center}
     #info-bar.visible{display:flex}
     #info-bar .title{font-weight:700;color:#f5d0fe;font-size:.95rem}
     #info-bar .sub{color:#c4b5fd;font-size:.78rem}
-    .info-actions{display:flex;gap:8px}
-    .info-actions button{padding:7px 12px;border-radius:8px;border:1px solid rgba(192,132,252,.35);background:rgba(168,85,247,.15);color:#e9d5ff;font-family:inherit;font-size:.8rem;cursor:pointer}
+    .info-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+    .info-actions button{padding:7px 11px;border-radius:8px;border:1px solid rgba(192,132,252,.35);background:rgba(168,85,247,.15);color:#e9d5ff;font-family:inherit;font-size:.78rem;cursor:pointer}
     .info-actions button:hover{background:rgba(168,85,247,.3)}
-    #admin-panel{pointer-events:auto;position:absolute;top:60px;left:12px;right:12px;max-width:340px;max-height:70vh;overflow-y:auto;background:rgba(18,8,36,.96);border:1px solid rgba(192,132,252,.3);border-radius:16px;padding:16px;display:none;backdrop-filter:blur(14px);z-index:20}
-    #admin-panel.visible{display:block}
-    #admin-panel h3{color:#f5d0fe;margin-bottom:12px;font-size:1rem}
-    .admin-item{background:rgba(30,15,55,.6);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;font-size:.85rem}
-    .admin-item .name{color:#e9d5ff;font-weight:600}
-    .admin-item .meta{color:#a78bfa;font-size:.75rem}
-    .admin-empty{color:#a78bfa;text-align:center;padding:20px 0;font-size:.9rem}
+    #custom-panel{pointer-events:auto;position:absolute;top:58px;left:50%;transform:translateX(-50%);width:min(94vw,420px);max-height:75vh;overflow-y:auto;background:rgba(18,8,36,.97);border:1px solid rgba(192,132,252,.35);border-radius:16px;padding:16px;display:none;backdrop-filter:blur(14px);z-index:25}
+    #custom-panel.visible{display:block}
+    #custom-panel h3{color:#f5d0fe;margin-bottom:10px;font-size:1rem;text-align:center}
+    .custom-section{margin-bottom:14px}
+    .custom-section label{display:block;color:#c4b5fd;font-size:.8rem;margin-bottom:6px}
+    .swatches{display:flex;flex-wrap:wrap;gap:8px}
+    .swatch{width:36px;height:36px;border-radius:10px;border:2px solid transparent;cursor:pointer;transition:.15s}
+    .swatch:hover,.swatch.active{border-color:#fff;transform:scale(1.08)}
+    .swatch-label{width:auto;padding:6px 10px;background:rgba(168,85,247,.2);color:#e9d5ff;font-size:.75rem;display:flex;align-items:center}
     #toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:rgba(34,197,94,.9);color:#fff;padding:10px 20px;border-radius:10px;font-size:.9rem;opacity:0;transition:.3s;pointer-events:none;z-index:50}
     #toast.show{opacity:1}
     #loading{position:fixed;inset:0;z-index:100;background:#0b0618;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .5s}
@@ -51,9 +52,6 @@
     .loader{width:48px;height:48px;border:3px solid rgba(192,132,252,.2);border-top-color:#c084fc;border-radius:50%;animation:spin .8s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
     #loading p{color:#c4b5fd;font-size:.95rem}
-    .status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px}
-    .status-dot.ok{background:#22c55e}
-    .status-dot.err{background:#ef4444}
     @media(max-width:600px){.logo-text{font-size:1.1rem}}
   </style>
 </head>
@@ -65,7 +63,6 @@
       <div class="logo"><div class="logo-icon">🪐</div><div class="logo-text">سیاره ایکس</div></div>
       <div class="top-actions">
         <button class="icon-btn" id="daynight-btn" title="شب/روز">🌙</button>
-        <button class="icon-btn" id="admin-btn" title="پنل مدیریت">⚙️</button>
       </div>
     </div>
     <div class="panel" id="login-panel">
@@ -82,21 +79,55 @@
       </div>
       <div class="info-actions">
         <button id="enter-house-btn">🚪 ورود به داخل</button>
+        <button id="custom-btn" style="display:none">🎨 شخصی‌سازی</button>
         <button id="share-btn">📤 اشتراک</button>
         <button id="logout-btn">خروج</button>
       </div>
     </div>
-    <div id="admin-panel">
-      <h3>⚙️ پنل مدیریت <span class="status-dot" id="db-status"></span></h3>
-      <div id="admin-login" style="margin-bottom:12px">
-        <input type="password" id="admin-pass" placeholder="رمز مدیریت"/>
-        <button class="btn btn-primary" id="admin-login-btn" style="margin-top:6px">ورود به پنل</button>
+    <div id="custom-panel">
+      <h3>🎨 شخصی‌سازی خانه</h3>
+      <div id="custom-exterior">
+        <div class="custom-section">
+          <label>رنگ دیوار</label>
+          <div class="swatches" id="wall-colors"></div>
+        </div>
+        <div class="custom-section">
+          <label>رنگ سقف</label>
+          <div class="swatches" id="roof-colors"></div>
+        </div>
+        <div class="custom-section">
+          <label>مدل در</label>
+          <div class="swatches" id="door-styles"></div>
+        </div>
+        <div class="custom-section">
+          <label>مدل پنجره</label>
+          <div class="swatches" id="window-styles"></div>
+        </div>
+        <div class="custom-section">
+          <label>رنگ لامپ بیرون</label>
+          <div class="swatches" id="light-colors"></div>
+        </div>
       </div>
-      <div id="admin-content" style="display:none">
-        <div id="admin-list"></div>
-        <button class="btn btn-danger" id="clear-all-btn" style="margin-top:12px">پاک کردن همه داده‌ها</button>
+      <div id="custom-interior" style="display:none">
+        <div class="custom-section">
+          <label>فرش</label>
+          <div class="swatches" id="rug-styles"></div>
+        </div>
+        <div class="custom-section">
+          <label>تابلو</label>
+          <div class="swatches" id="painting-styles"></div>
+        </div>
+        <div class="custom-section">
+          <label>مبل</label>
+          <div class="swatches" id="sofa-styles"></div>
+        </div>
+        <div class="custom-section">
+          <label>میز</label>
+          <div class="swatches" id="table-styles"></div>
+        </div>
       </div>
-      <button class="btn btn-secondary" id="close-admin-btn" style="margin-top:8px">بستن</button>
+      <button class="btn btn-primary" id="save-custom-btn">ذخیره تغییرات</button>
+      <button class="btn btn-secondary" id="close-custom-btn">بستن</button>
     </div>
   </div>
   <div id="toast"></div>
@@ -109,45 +140,50 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { Sky } from 'three/addons/objects/Sky.js';
 
-    // ========== UPSTASH REDIS ==========
+    // ========== UPSTASH ==========
     const UPSTASH_URL = "https://unbiased-buzzard-227891.upstash.io";
     const UPSTASH_TOKEN = "ggAAAAAAA3ozAAIgcDKfIB6LCpuuphQ448123eedOW5VePTNFoCfPFIbRyjN_Q";
-    const DB_KEY = "sayarex_houses";
-    const ADMIN_PASS = "sayarex2026"; // رمز پنل مدیریت - بعداً عوضش کن
+    const DB_KEY = "sayarex_data_v2";
 
     async function redisCommand(...args) {
       try {
         const res = await fetch(UPSTASH_URL, {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${UPSTASH_TOKEN}`,
-            "Content-Type": "application/json"
-          },
+          headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, "Content-Type": "application/json" },
           body: JSON.stringify(args)
         });
         const data = await res.json();
         if (data.error) throw new Error(data.error);
         return data.result;
-      } catch (e) {
-        console.error("Redis error:", e);
-        return null;
-      }
+      } catch (e) { console.error("Redis:", e); return null; }
     }
-
-    async function loadHouses() {
+    async function loadData() {
       const raw = await redisCommand("GET", DB_KEY);
       if (!raw) return {};
       try { return JSON.parse(raw); } catch { return {}; }
     }
-
-    async function saveHouses(data) {
+    async function saveData(data) {
       await redisCommand("SET", DB_KEY, JSON.stringify(data));
     }
 
+    // ========== DEFAULTS & OPTIONS ==========
+    const WALL_COLORS = [0xf5f3ff, 0xfef3c7, 0xdbeafe, 0xfce7f3, 0xd1fae5, 0xffedd5, 0xe0e7ff];
+    const ROOF_COLORS = [0xa855f7, 0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xec4899, 0x6366f1];
+    const LIGHT_COLORS = [0xf0abfc, 0xfbbf24, 0x67e8f9, 0xf472b6];
+    const DOOR_COLORS = [0x4c1d95, 0x78350f, 0x1e3a5f, 0x3f3f46];
+    const RUG_COLORS = [0x9333ea, 0xdc2626, 0x2563eb, 0x059669];
+    const PAINTING_COLORS = [0xf472b6, 0x38bdf8, 0xfbbf24, 0xa3e635];
+    const SOFA_COLORS = [0x7c3aed, 0xb91c1c, 0x1d4ed8, 0x047857];
+    const TABLE_COLORS = [0x78350f, 0x44403c, 0x1e293b, 0x5b21b6];
+
+    function defaultCustom() {
+      return { wall:0, roof:0, door:0, window:0, light:0, rug:0, painting:0, sofa:0, table:0 };
+    }
+
+    let db = {}; // { username: { idx, custom } }
+
     // ========== SCENE ==========
     const HOUSE_COUNT=700, ISLAND_R=70;
-    let ownedHouses = {};
-
     const container=document.getElementById('canvas-container');
     const scene=new THREE.Scene();
     scene.fog=new THREE.FogExp2(0x0b0618,0.0085);
@@ -166,7 +202,6 @@
     controls.enableDamping=true;controls.dampingFactor=0.08;
     controls.minDistance=1.2;controls.maxDistance=150;
     controls.maxPolarAngle=Math.PI/2.05;controls.target.set(0,1,0);
-
     const defaultLimits={minDistance:1.2,maxDistance:150,minPolarAngle:0,maxPolarAngle:Math.PI/2.05,enablePan:true};
 
     const ambient=new THREE.AmbientLight(0xc4b5fd,0.38);scene.add(ambient);
@@ -228,27 +263,17 @@
       r2.rotation.x=-Math.PI/2;r2.position.set(o,0.13,0);scene.add(r2);
     }
 
-    function makeHouseGeo(){
-      const g=new THREE.Group();
-      const wall=new THREE.Mesh(new THREE.BoxGeometry(1.85,1.35,1.85),new THREE.MeshStandardMaterial({color:0xf5f3ff,roughness:0.72}));
-      wall.position.y=0.68;wall.castShadow=true;g.add(wall);
-      const roof=new THREE.Mesh(new THREE.ConeGeometry(1.45,1.05,4),new THREE.MeshStandardMaterial({color:0xa855f7,roughness:0.5}));
-      roof.position.y=1.85;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
-      const door=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.78,0.08),new THREE.MeshStandardMaterial({color:0x4c1d95}));
-      door.position.set(0,0.39,0.95);g.add(door);
-      const winMat=new THREE.MeshStandardMaterial({color:0x67e8f9,emissive:0x22d3ee,emissiveIntensity:0.45});
-      const w1=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.34,0.06),winMat);w1.position.set(-0.5,0.95,0.94);g.add(w1);
-      const w2=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.34,0.06),winMat);w2.position.set(0.5,0.95,0.94);g.add(w2);
-      return g;
-    }
-
+    // Instanced houses (dim by default)
     const simpleWallGeo=new THREE.BoxGeometry(1.85,1.35,1.85);
     const simpleRoofGeo=new THREE.ConeGeometry(1.45,1.05,4);
-    const wallMat=new THREE.MeshStandardMaterial({color:0xf5f3ff,roughness:0.72});
-    const roofMat=new THREE.MeshStandardMaterial({color:0xa855f7,roughness:0.5});
+    const wallMat=new THREE.MeshStandardMaterial({color:0x6b7280,roughness:0.85});
+    const roofMat=new THREE.MeshStandardMaterial({color:0x4b5563,roughness:0.7});
     const wallMesh=new THREE.InstancedMesh(simpleWallGeo,wallMat,HOUSE_COUNT);
     const roofMesh=new THREE.InstancedMesh(simpleRoofGeo,roofMat,HOUSE_COUNT);
     wallMesh.castShadow=true;roofMesh.castShadow=true;wallMesh.receiveShadow=true;
+
+    // Claimed houses brighter instances (we'll use separate bright materials via per-instance color later - for now point lights)
+    const claimedLights = [];
 
     const dummy=new THREE.Object3D();
     const positions=[];
@@ -297,16 +322,17 @@
     }
     scene.add(trunks);scene.add(leaves);
 
-    let userHouse=null,glowLight=null,ringMesh=null,currentIndex=-1,currentUser=null,isInside=false;
-    let interiorGroup=null,interiorLights=[],houseCenter=null;
+    // ========== DETAILED HOUSE + INTERIOR ==========
+    let userHouse=null, glowLight=null, ringMesh=null, currentIndex=-1, currentUser=null, isInside=false;
+    let interiorGroup=null, interiorLights=[], houseCenter=null;
+    let currentCustom = defaultCustom();
 
     function clearHighlight(){
       if(glowLight){scene.remove(glowLight);glowLight=null}
       if(ringMesh){scene.remove(ringMesh);ringMesh=null}
       if(userHouse){scene.remove(userHouse);userHouse=null}
       if(interiorGroup){scene.remove(interiorGroup);interiorGroup=null}
-      interiorLights.forEach(l=>scene.remove(l));
-      interiorLights=[];
+      interiorLights.forEach(l=>scene.remove(l));interiorLights=[];
       if(currentIndex>=0 && positions[currentIndex]){
         const p=positions[currentIndex];
         dummy.position.set(p.x,p.y+0.68,p.z);dummy.rotation.y=p.rot;dummy.scale.setScalar(1);dummy.updateMatrix();
@@ -323,45 +349,142 @@
       houseCenter=null;
     }
 
-    function makeInterior(p){
+    function makeDetailedHouse(custom){
       const g=new THREE.Group();
-      g.position.set(p.x,p.y,p.z);
-      g.rotation.y=p.rot;
-      const floor=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.06,1.7),new THREE.MeshStandardMaterial({color:0x3b0764,roughness:0.8}));
-      floor.position.y=0.03;g.add(floor);
-      const wallMatIn=new THREE.MeshStandardMaterial({color:0xf3e8ff,roughness:0.7,side:THREE.DoubleSide});
-      const back=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.25,0.06),wallMatIn);back.position.set(0,0.65,-0.82);g.add(back);
-      const left=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.25,1.7),wallMatIn);left.position.set(-0.82,0.65,0);g.add(left);
-      const right=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.25,1.7),wallMatIn);right.position.set(0.82,0.65,0);g.add(right);
-      const ceil=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.05,1.7),new THREE.MeshStandardMaterial({color:0xe9d5ff,roughness:0.6}));ceil.position.y=1.28;g.add(ceil);
-      const win=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.45,0.04),new THREE.MeshStandardMaterial({color:0x67e8f9,emissive:0x22d3ee,emissiveIntensity:0.8}));win.position.set(0,0.9,-0.8);g.add(win);
-      const table=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.08,0.4),new THREE.MeshStandardMaterial({color:0x78350f}));table.position.set(0,0.35,0.1);g.add(table);
-      const leg1=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.3,0.06),new THREE.MeshStandardMaterial({color:0x78350f}));leg1.position.set(-0.18,0.18,0.12);g.add(leg1);
-      const leg2=leg1.clone();leg2.position.set(0.18,0.18,0.12);g.add(leg2);
-      const leg3=leg1.clone();leg3.position.set(-0.18,0.18,-0.05);g.add(leg3);
-      const leg4=leg1.clone();leg4.position.set(0.18,0.18,-0.05);g.add(leg4);
-      const rug=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.02,0.7),new THREE.MeshStandardMaterial({color:0x9333ea,roughness:0.9}));rug.position.set(0,0.05,0.15);g.add(rug);
+      const wallCol=WALL_COLORS[custom.wall]||WALL_COLORS[0];
+      const roofCol=ROOF_COLORS[custom.roof]||ROOF_COLORS[0];
+      const doorCol=DOOR_COLORS[custom.door]||DOOR_COLORS[0];
+      const lightCol=LIGHT_COLORS[custom.light]||LIGHT_COLORS[0];
+
+      const wall=new THREE.Mesh(new THREE.BoxGeometry(1.85,1.35,1.85),new THREE.MeshStandardMaterial({color:wallCol,roughness:0.72}));
+      wall.position.y=0.68;wall.castShadow=true;g.add(wall);
+
+      const roof=new THREE.Mesh(new THREE.ConeGeometry(1.45,1.05,4),new THREE.MeshStandardMaterial({color:roofCol,roughness:0.5}));
+      roof.position.y=1.85;roof.rotation.y=Math.PI/4;roof.castShadow=true;g.add(roof);
+
+      // Door styles
+      let door;
+      if(custom.door===0){
+        door=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.78,0.08),new THREE.MeshStandardMaterial({color:doorCol}));
+      } else if(custom.door===1){
+        door=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.85,0.08),new THREE.MeshStandardMaterial({color:doorCol}));
+      } else if(custom.door===2){
+        door=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.08,8),new THREE.MeshStandardMaterial({color:doorCol}));
+        door.rotation.x=Math.PI/2;
+      } else {
+        door=new THREE.Mesh(new THREE.BoxGeometry(0.38,0.9,0.08),new THREE.MeshStandardMaterial({color:doorCol}));
+      }
+      door.position.set(0,0.39,0.95);g.add(door);
+
+      // Window styles
+      const winMat=new THREE.MeshStandardMaterial({color:0x67e8f9,emissive:0x22d3ee,emissiveIntensity:0.5});
+      if(custom.window===0){
+        const w1=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.34,0.06),winMat);w1.position.set(-0.5,0.95,0.94);g.add(w1);
+        const w2=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.34,0.06),winMat);w2.position.set(0.5,0.95,0.94);g.add(w2);
+      } else if(custom.window===1){
+        const w=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.4,0.06),winMat);w.position.set(0,0.95,0.94);g.add(w);
+      } else if(custom.window===2){
+        const w1=new THREE.Mesh(new THREE.CircleGeometry(0.22,8),winMat);w1.position.set(-0.45,0.95,0.94);g.add(w1);
+        const w2=new THREE.Mesh(new THREE.CircleGeometry(0.22,8),winMat);w2.position.set(0.45,0.95,0.94);g.add(w2);
+      } else {
+        const w1=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.5,0.06),winMat);w1.position.set(-0.5,0.9,0.94);g.add(w1);
+        const w2=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.5,0.06),winMat);w2.position.set(0.5,0.9,0.94);g.add(w2);
+      }
+
+      // Outdoor light bulb
+      const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8),new THREE.MeshStandardMaterial({color:lightCol,emissive:lightCol,emissiveIntensity:0.9}));
+      bulb.position.set(0.55,1.35,0.95);g.add(bulb);
+
       return g;
     }
 
-    function highlightHouse(index){
+    function makeInterior(p, custom){
+      const g=new THREE.Group();
+      g.position.set(p.x,p.y,p.z);
+      g.rotation.y=p.rot;
+
+      // Floor
+      const floor=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.06,1.7),new THREE.MeshStandardMaterial({color:0x3b0764,roughness:0.8}));
+      floor.position.y=0.03;g.add(floor);
+
+      // Full walls (all 4 sides, open front slightly)
+      const wallMatIn=new THREE.MeshStandardMaterial({color:0xf3e8ff,roughness:0.7,side:THREE.DoubleSide});
+      // back
+      const back=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.3,0.08),wallMatIn);back.position.set(0,0.68,-0.81);g.add(back);
+      // left
+      const left=new THREE.Mesh(new THREE.BoxGeometry(0.08,1.3,1.7),wallMatIn);left.position.set(-0.81,0.68,0);g.add(left);
+      // right
+      const right=new THREE.Mesh(new THREE.BoxGeometry(0.08,1.3,1.7),wallMatIn);right.position.set(0.81,0.68,0);g.add(right);
+      // front (with door opening - partial)
+      const frontL=new THREE.Mesh(new THREE.BoxGeometry(0.55,1.3,0.08),wallMatIn);frontL.position.set(-0.55,0.68,0.81);g.add(frontL);
+      const frontR=new THREE.Mesh(new THREE.BoxGeometry(0.55,1.3,0.08),wallMatIn);frontR.position.set(0.55,0.68,0.81);g.add(frontR);
+      const frontTop=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.4,0.08),wallMatIn);frontTop.position.set(0,1.15,0.81);g.add(frontTop);
+
+      // ceiling
+      const ceil=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.06,1.7),new THREE.MeshStandardMaterial({color:0xe9d5ff,roughness:0.6}));
+      ceil.position.y=1.3;g.add(ceil);
+
+      // Window on back
+      const win=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.45,0.04),new THREE.MeshStandardMaterial({color:0x67e8f9,emissive:0x22d3ee,emissiveIntensity:0.8}));
+      win.position.set(0,0.95,-0.78);g.add(win);
+
+      // Rug
+      const rugCol=RUG_COLORS[custom.rug]||RUG_COLORS[0];
+      const rug=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.025,0.7),new THREE.MeshStandardMaterial({color:rugCol,roughness:0.9}));
+      rug.position.set(0,0.05,0.1);g.add(rug);
+
+      // Painting
+      const paintCol=PAINTING_COLORS[custom.painting]||PAINTING_COLORS[0];
+      const painting=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.3,0.04),new THREE.MeshStandardMaterial({color:paintCol,emissive:paintCol,emissiveIntensity:0.15}));
+      painting.position.set(-0.35,0.95,-0.76);g.add(painting);
+      // frame
+      const frame=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.36,0.03),new THREE.MeshStandardMaterial({color:0x78350f}));
+      frame.position.set(-0.35,0.95,-0.77);g.add(frame);
+
+      // Sofa
+      const sofaCol=SOFA_COLORS[custom.sofa]||SOFA_COLORS[0];
+      const sofa=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.28,0.4),new THREE.MeshStandardMaterial({color:sofaCol,roughness:0.75}));
+      sofa.position.set(0,0.2,-0.35);g.add(sofa);
+      const sofaBack=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.35,0.1),new THREE.MeshStandardMaterial({color:sofaCol,roughness:0.75}));
+      sofaBack.position.set(0,0.4,-0.5);g.add(sofaBack);
+
+      // Table
+      const tableCol=TABLE_COLORS[custom.table]||TABLE_COLORS[0];
+      const table=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.06,0.35),new THREE.MeshStandardMaterial({color:tableCol}));
+      table.position.set(0,0.32,0.25);g.add(table);
+      for(const [lx,lz] of [[-0.15,0.12],[0.15,0.12],[-0.15,-0.08],[0.15,-0.08]]){
+        const leg=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.26,0.05),new THREE.MeshStandardMaterial({color:tableCol}));
+        leg.position.set(lx,0.16,0.25+lz);g.add(leg);
+      }
+
+      return g;
+    }
+
+    function highlightHouse(index, custom){
       clearHighlight();
       currentIndex=index;isInside=false;
+      currentCustom = custom ? {...defaultCustom(),...custom} : defaultCustom();
       const p=positions[index];if(!p)return;
-      userHouse=makeHouseGeo();
+
+      userHouse=makeDetailedHouse(currentCustom);
       userHouse.position.set(p.x,p.y,p.z);
       userHouse.rotation.y=p.rot;
       userHouse.scale.setScalar(1.12);
       scene.add(userHouse);
+
       dummy.position.set(0,-50,0);dummy.scale.set(0,0,0);dummy.updateMatrix();
       wallMesh.setMatrixAt(index,dummy.matrix);roofMesh.setMatrixAt(index,dummy.matrix);
       wallMesh.instanceMatrix.needsUpdate=true;roofMesh.instanceMatrix.needsUpdate=true;
-      glowLight=new THREE.PointLight(0xf0abfc,2.6,13);
+
+      const lightCol=LIGHT_COLORS[currentCustom.light]||LIGHT_COLORS[0];
+      glowLight=new THREE.PointLight(lightCol,2.8,14);
       glowLight.position.set(p.x,p.y+2.8,p.z);scene.add(glowLight);
+
       const ringGeo=new THREE.RingGeometry(1.7,2.3,28);
-      const ringMat=new THREE.MeshBasicMaterial({color:0xe879f9,side:THREE.DoubleSide,transparent:true,opacity:0.7});
+      const ringMat=new THREE.MeshBasicMaterial({color:lightCol,side:THREE.DoubleSide,transparent:true,opacity:0.7});
       ringMesh=new THREE.Mesh(ringGeo,ringMat);
       ringMesh.rotation.x=-Math.PI/2;ringMesh.position.set(p.x,p.y+0.16,p.z);scene.add(ringMesh);
+
       animateCam(new THREE.Vector3(p.x+2.5,p.y+7.5,p.z+11),new THREE.Vector3(p.x,p.y+1,p.z));
       document.getElementById('enter-house-btn').textContent='🚪 ورود به داخل';
     }
@@ -372,18 +495,25 @@
       if(userHouse){scene.remove(userHouse);userHouse=null}
       if(glowLight){scene.remove(glowLight);glowLight=null}
       if(ringMesh){scene.remove(ringMesh);ringMesh=null}
-      interiorGroup=makeInterior(p);scene.add(interiorGroup);
-      const ceilingLight=new THREE.PointLight(0xfce7f3,1.8,4.5);ceilingLight.position.set(p.x,p.y+1.15,p.z);scene.add(ceilingLight);interiorLights.push(ceilingLight);
-      const lampLight=new THREE.PointLight(0xfbbf24,1.4,3.2);lampLight.position.set(p.x,p.y+0.55,p.z+0.1);scene.add(lampLight);interiorLights.push(lampLight);
-      const windowLight=new THREE.PointLight(0x67e8f9,0.9,3.5);windowLight.position.set(p.x,p.y+0.9,p.z-0.6);scene.add(windowLight);interiorLights.push(windowLight);
-      const fill=new THREE.PointLight(0xc084fc,0.6,4);fill.position.set(p.x-0.3,p.y+0.7,p.z);scene.add(fill);interiorLights.push(fill);
+
+      interiorGroup=makeInterior(p, currentCustom);
+      scene.add(interiorGroup);
+
+      const ceilingLight=new THREE.PointLight(0xfce7f3,1.9,4.5);ceilingLight.position.set(p.x,p.y+1.15,p.z);scene.add(ceilingLight);interiorLights.push(ceilingLight);
+      const lampLight=new THREE.PointLight(0xfbbf24,1.3,3.2);lampLight.position.set(p.x,p.y+0.55,p.z+0.2);scene.add(lampLight);interiorLights.push(lampLight);
+      const windowLight=new THREE.PointLight(0x67e8f9,0.9,3.5);windowLight.position.set(p.x,p.y+0.95,p.z-0.5);scene.add(windowLight);interiorLights.push(windowLight);
+      const fill=new THREE.PointLight(0xc084fc,0.55,4);fill.position.set(p.x-0.3,p.y+0.7,p.z);scene.add(fill);interiorLights.push(fill);
+
       houseCenter=new THREE.Vector3(p.x,p.y+0.75,p.z);
-      controls.minDistance=0.35;controls.maxDistance=0.95;
-      controls.minPolarAngle=Math.PI*0.25;controls.maxPolarAngle=Math.PI*0.72;
+      controls.minDistance=0.35;controls.maxDistance=0.9;
+      controls.minPolarAngle=Math.PI*0.28;controls.maxPolarAngle=Math.PI*0.7;
       controls.enablePan=false;
-      animateCam(new THREE.Vector3(p.x,p.y+0.95,p.z+0.45),new THREE.Vector3(p.x,p.y+0.8,p.z-0.4));
+
+      animateCam(new THREE.Vector3(p.x,p.y+0.95,p.z+0.4),new THREE.Vector3(p.x,p.y+0.8,p.z-0.35));
       isInside=true;
       document.getElementById('enter-house-btn').textContent='🚪 برگشت بیرون';
+      document.getElementById('custom-exterior').style.display='none';
+      document.getElementById('custom-interior').style.display='block';
       showToast('وارد خونه شدی 🏠');
     }
 
@@ -397,10 +527,31 @@
       controls.minPolarAngle=defaultLimits.minPolarAngle;
       controls.maxPolarAngle=defaultLimits.maxPolarAngle;
       controls.enablePan=defaultLimits.enablePan;
-      highlightHouse(currentIndex);
+      highlightHouse(currentIndex, currentCustom);
       isInside=false;
       document.getElementById('enter-house-btn').textContent='🚪 ورود به داخل';
+      document.getElementById('custom-exterior').style.display='block';
+      document.getElementById('custom-interior').style.display='none';
       showToast('برگشتی بیرون');
+    }
+
+    // Claimed houses glow lights
+    function refreshClaimedLights(){
+      claimedLights.forEach(l=>scene.remove(l));
+      claimedLights.length=0;
+      const claimedIdx = new Set(Object.values(db).map(v=>v.idx));
+      for(const idx of claimedIdx){
+        if(idx===currentIndex) continue;
+        const p=positions[idx];
+        if(!p) continue;
+        const user = Object.keys(db).find(k=>db[k].idx===idx);
+        const custom = (user && db[user].custom) ? db[user].custom : defaultCustom();
+        const col = LIGHT_COLORS[custom.light] || LIGHT_COLORS[0];
+        const l = new THREE.PointLight(col, 1.4, 6);
+        l.position.set(p.x, p.y+2.2, p.z);
+        scene.add(l);
+        claimedLights.push(l);
+      }
     }
 
     let camAnim=null;
@@ -408,12 +559,11 @@
       camAnim={sPos:camera.position.clone(),ePos:pos,sTar:controls.target.clone(),eTar:target,t:0};
     }
 
-    // UI
+    // ========== UI ==========
     const loginPanel=document.getElementById('login-panel');
     const infoBar=document.getElementById('info-bar');
-    const adminPanel=document.getElementById('admin-panel');
+    const customPanel=document.getElementById('custom-panel');
     const usernameInput=document.getElementById('username-input');
-    let isAdmin=false;
 
     function showToast(msg){
       const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
@@ -425,50 +575,131 @@
       return h%count;
     }
 
+    function buildSwatches(containerId, colors, key, isLabel){
+      const el=document.getElementById(containerId);
+      el.innerHTML='';
+      colors.forEach((c,i)=>{
+        const s=document.createElement('div');
+        s.className='swatch'+(currentCustom[key]===i?' active':'');
+        if(isLabel){
+          s.classList.add('swatch-label');
+          s.textContent='مدل '+(i+1);
+        } else {
+          s.style.background='#'+c.toString(16).padStart(6,'0');
+        }
+        s.onclick=()=>{
+          currentCustom[key]=i;
+          el.querySelectorAll('.swatch').forEach(x=>x.classList.remove('active'));
+          s.classList.add('active');
+          // live preview
+          if(isInside){
+            if(interiorGroup){scene.remove(interiorGroup);interiorGroup=null}
+            interiorGroup=makeInterior(positions[currentIndex], currentCustom);
+            scene.add(interiorGroup);
+          } else {
+            if(userHouse){scene.remove(userHouse);userHouse=null}
+            userHouse=makeDetailedHouse(currentCustom);
+            userHouse.position.set(positions[currentIndex].x,positions[currentIndex].y,positions[currentIndex].z);
+            userHouse.rotation.y=positions[currentIndex].rot;
+            userHouse.scale.setScalar(1.12);
+            scene.add(userHouse);
+            if(glowLight){
+              glowLight.color.setHex(LIGHT_COLORS[currentCustom.light]);
+            }
+          }
+        };
+        el.appendChild(s);
+      });
+    }
+
+    function openCustomPanel(){
+      buildSwatches('wall-colors', WALL_COLORS, 'wall');
+      buildSwatches('roof-colors', ROOF_COLORS, 'roof');
+      buildSwatches('door-styles', DOOR_COLORS, 'door', true);
+      buildSwatches('window-styles', [0,0,0,0], 'window', true);
+      buildSwatches('light-colors', LIGHT_COLORS, 'light');
+      buildSwatches('rug-styles', RUG_COLORS, 'rug');
+      buildSwatches('painting-styles', PAINTING_COLORS, 'painting');
+      buildSwatches('sofa-styles', SOFA_COLORS, 'sofa');
+      buildSwatches('table-styles', TABLE_COLORS, 'table');
+      if(isInside){
+        document.getElementById('custom-exterior').style.display='none';
+        document.getElementById('custom-interior').style.display='block';
+      } else {
+        document.getElementById('custom-exterior').style.display='block';
+        document.getElementById('custom-interior').style.display='none';
+      }
+      customPanel.classList.add('visible');
+    }
+
     async function enterAsUser(username){
       username=username.trim().replace(/^@+/,'').toLowerCase();
       if(!username||username.length<2){usernameInput.focus();return}
 
-      // refresh from DB
-      ownedHouses = await loadHouses() || {};
+      db = await loadData() || {};
 
-      currentUser=username;let idx;
-      if(ownedHouses[username]!==undefined){
-        idx=ownedHouses[username];
+      currentUser=username;
+      let idx, custom;
+      if(db[username]){
+        idx = db[username].idx;
+        custom = db[username].custom || defaultCustom();
         showToast('خوش اومدی '+username+'!');
-      }else{
-        idx=hashUser(username);
-        const taken=new Set(Object.values(ownedHouses));
+      } else {
+        idx = hashUser(username);
+        const taken = new Set(Object.values(db).map(v=>v.idx));
         let tries=0;
         while(taken.has(idx)&&tries<40){idx=(idx+1)%count;tries++}
-        ownedHouses[username]=idx;
-        await saveHouses(ownedHouses);
+        custom = defaultCustom();
+        db[username] = { idx, custom };
+        await saveData(db);
         showToast('خانه جدید برای '+username+' ساخته شد');
       }
-      highlightHouse(idx);
+      currentCustom = {...defaultCustom(), ...custom};
+      highlightHouse(idx, currentCustom);
+      refreshClaimedLights();
       loginPanel.classList.add('hidden');infoBar.classList.add('visible');
       document.getElementById('info-title').textContent='@'+username;
       document.getElementById('info-sub').textContent='خانه شماره '+(idx+1);
+      document.getElementById('custom-btn').style.display='inline-block';
     }
 
     document.getElementById('enter-btn').onclick=()=>enterAsUser(usernameInput.value);
     usernameInput.addEventListener('keydown',e=>{if(e.key==='Enter')enterAsUser(usernameInput.value)});
     document.getElementById('guest-btn').onclick=()=>{
       currentUser=null;currentIndex=-1;clearHighlight();
+      document.getElementById('custom-btn').style.display='none';
       loginPanel.classList.add('hidden');infoBar.classList.add('visible');
       document.getElementById('info-title').textContent='حالت مهمان';
       document.getElementById('info-sub').textContent='داره کاوش می‌کنی';
       animateCam(new THREE.Vector3(0,38,65),new THREE.Vector3(0,1,0));
+      refreshClaimedLights();
     };
     document.getElementById('logout-btn').onclick=()=>{
       currentUser=null;currentIndex=-1;isInside=false;clearHighlight();
+      document.getElementById('custom-btn').style.display='none';
+      customPanel.classList.remove('visible');
       infoBar.classList.remove('visible');loginPanel.classList.remove('hidden');
       usernameInput.value='';
+      refreshClaimedLights();
     };
 
     document.getElementById('enter-house-btn').onclick=()=>{
       if(currentIndex<0){showToast('اول خونه‌ات رو انتخاب کن');return}
       if(!isInside) enterInside(); else exitInside();
+    };
+
+    document.getElementById('custom-btn').onclick=()=>{
+      if(!currentUser) return;
+      openCustomPanel();
+    };
+    document.getElementById('close-custom-btn').onclick=()=>customPanel.classList.remove('visible');
+    document.getElementById('save-custom-btn').onclick=async ()=>{
+      if(!currentUser) return;
+      db[currentUser] = { idx: currentIndex, custom: {...currentCustom} };
+      await saveData(db);
+      customPanel.classList.remove('visible');
+      showToast('تغییرات ذخیره شد ✨');
+      refreshClaimedLights();
     };
 
     document.getElementById('share-btn').onclick=()=>{
@@ -478,64 +709,10 @@
     };
     document.getElementById('daynight-btn').onclick=()=>setDayNight(!isNight);
 
-    // Admin
-    document.getElementById('admin-btn').onclick=()=>{
-      adminPanel.classList.toggle('visible');
-      if(adminPanel.classList.contains('visible')){
-        document.getElementById('admin-login').style.display = isAdmin ? 'none' : 'block';
-        document.getElementById('admin-content').style.display = isAdmin ? 'block' : 'none';
-        if(isAdmin) renderAdmin();
-      }
-    };
-    document.getElementById('close-admin-btn').onclick=()=>adminPanel.classList.remove('visible');
-
-    document.getElementById('admin-login-btn').onclick=async ()=>{
-      const pass=document.getElementById('admin-pass').value;
-      if(pass===ADMIN_PASS){
-        isAdmin=true;
-        document.getElementById('admin-login').style.display='none';
-        document.getElementById('admin-content').style.display='block';
-        await renderAdmin();
-        showToast('ورود به پنل مدیریت موفق');
-      }else{
-        showToast('رمز اشتباه است');
-      }
-    };
-
-    async function renderAdmin(){
-      ownedHouses = await loadHouses() || {};
-      const list=document.getElementById('admin-list');
-      const status=document.getElementById('db-status');
-      status.className='status-dot ok';
-      const entries=Object.entries(ownedHouses);
-      if(entries.length===0){list.innerHTML='<div class="admin-empty">هنوز هیچ خونه‌ای ثبت نشده</div>';return}
-      list.innerHTML=entries.map(([user,idx])=>
-        '<div class="admin-item"><div><div class="name">@'+user+'</div><div class="meta">خانه شماره '+(idx+1)+'</div></div>'+
-        '<button onclick="window.goToHouse('+idx+')" style="background:rgba(168,85,247,.2);border:1px solid rgba(192,132,252,.4);color:#e9d5ff;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.75rem">برو</button></div>'
-      ).join('');
-    }
-    window.goToHouse=idx=>{
-      if(isInside)exitInside();
-      highlightHouse(idx);adminPanel.classList.remove('visible');
-      const user=Object.keys(ownedHouses).find(k=>ownedHouses[k]===idx);
-      if(user){currentUser=user;document.getElementById('info-title').textContent='@'+user;document.getElementById('info-sub').textContent='خانه شماره '+(idx+1);infoBar.classList.add('visible');loginPanel.classList.add('hidden')}
-    };
-    document.getElementById('clear-all-btn').onclick=async ()=>{
-      if(confirm('همه داده‌های خانه‌ها پاک بشه؟')){
-        ownedHouses={};
-        await saveHouses(ownedHouses);
-        await renderAdmin();
-        showToast('همه داده‌ها پاک شد');
-      }
-    };
-
     // Init
     (async ()=>{
-      ownedHouses = await loadHouses() || {};
-      const status=document.getElementById('db-status');
-      if(Object.keys(ownedHouses).length>=0) status.className='status-dot ok';
-      else status.className='status-dot err';
-
+      db = await loadData() || {};
+      refreshClaimedLights();
       const urlUser=new URLSearchParams(location.search).get('u');
       if(urlUser) setTimeout(()=>enterAsUser(urlUser),700);
     })();
@@ -545,9 +722,9 @@
       controls.update();
       if(isInside && houseCenter){
         const dist=camera.position.distanceTo(houseCenter);
-        if(dist>0.95){
+        if(dist>0.9){
           const dir=camera.position.clone().sub(houseCenter).normalize();
-          camera.position.copy(houseCenter).add(dir.multiplyScalar(0.95));
+          camera.position.copy(houseCenter).add(dir.multiplyScalar(0.9));
         }
         if(dist<0.35){
           const dir=camera.position.clone().sub(houseCenter).normalize();
@@ -563,19 +740,23 @@
         controls.target.lerpVectors(camAnim.sTar,camAnim.eTar,e);
         if(k>=1)camAnim=null;
       }
-      if(glowLight)glowLight.intensity=2.3+Math.sin(t*2.4)*0.55;
+      if(glowLight)glowLight.intensity=2.4+Math.sin(t*2.4)*0.5;
       if(ringMesh){ringMesh.material.opacity=0.5+Math.sin(t*2)*0.18;ringMesh.rotation.z=t*0.35}
       if(isInside && interiorLights.length){
-        interiorLights[0].intensity=1.6+Math.sin(t*1.5)*0.25;
-        if(interiorLights[1]) interiorLights[1].intensity=1.2+Math.sin(t*2.1)*0.3;
+        interiorLights[0].intensity=1.7+Math.sin(t*1.5)*0.25;
+        if(interiorLights[1]) interiorLights[1].intensity=1.15+Math.sin(t*2.1)*0.25;
       }
+      // pulse claimed lights
+      claimedLights.forEach((l,i)=>{
+        l.intensity = 1.2 + Math.sin(t*1.8 + i)*0.35;
+      });
       renderer.render(scene,camera);
     }
     window.addEventListener('resize',()=>{
       camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
       renderer.setSize(innerWidth,innerHeight);
     });
-    setTimeout(()=>{document.getElementById('loading').classList.add('hidden');animate()},550);
+    setTimeout(()=>{document.getElementById('loading').classList.add('hidden');animate()},600);
   </script>
 </body>
 </html>
