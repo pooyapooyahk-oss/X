@@ -22,7 +22,7 @@
     .panel.hidden{opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.92)}
     .panel h1{font-size:1.4rem;margin-bottom:8px;background:linear-gradient(90deg,#f5d0fe,#e879f9);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
     .panel p{color:#c4b5fd;margin-bottom:18px;font-size:.88rem;line-height:1.6}
-    input[type=text]{width:100%;padding:12px 14px;border-radius:11px;border:1px solid rgba(192,132,252,.35);background:rgba(10,5,22,.85);color:#fff;font-family:inherit;font-size:1rem;text-align:center;outline:none;margin-bottom:10px}
+    input[type=text],input[type=password]{width:100%;padding:12px 14px;border-radius:11px;border:1px solid rgba(192,132,252,.35);background:rgba(10,5,22,.85);color:#fff;font-family:inherit;font-size:1rem;text-align:center;outline:none;margin-bottom:10px}
     input:focus{border-color:#c084fc}
     .btn{width:100%;padding:12px;border-radius:11px;border:none;font-family:inherit;font-size:.95rem;font-weight:600;cursor:pointer;transition:.2s;margin-top:6px}
     .btn-primary{background:linear-gradient(135deg,#a855f7,#9333ea);color:#fff;box-shadow:0 4px 16px rgba(147,51,234,.4)}
@@ -71,6 +71,13 @@
       <input type="text" id="username-input" placeholder="نام کاربری (بدون @)" maxlength="30" autocomplete="off"/>
       <button class="btn btn-primary" id="enter-btn">ورود / ساخت خانه</button>
       <button class="btn btn-secondary" id="guest-btn">کاوش آزاد (مهمان)</button>
+    </div>
+    <div class="panel hidden" id="pass-panel" style="z-index:30">
+      <h1 id="pass-title"></h1>
+      <input type="password" id="pass1" placeholder="رمز" maxlength="64"/>
+      <input type="password" id="pass2" placeholder="تکرار رمز" maxlength="64"/>
+      <button class="btn btn-primary" id="pass-ok">تأیید</button>
+      <button class="btn btn-secondary" id="pass-cancel">بعداً</button>
     </div>
     <div id="info-bar">
       <div>
@@ -145,25 +152,33 @@
     const UPSTASH_TOKEN = "ggAAAAAAA3ozAAIgcDKfIB6LCpuuphQ448123eedOW5VePTNFoCfPFIbRyjN_Q";
     const DB_KEY = "sayarex_data_v2";
 
+    const USERS_KEY="sayarex_users_v3", HOUSES_KEY="sayarex_houses_v3", PASS_KEY="sayarex_pass_v3";
+
     async function redisCommand(...args) {
-      try {
-        const res = await fetch(UPSTASH_URL, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, "Content-Type": "application/json" },
-          body: JSON.stringify(args)
-        });
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
-        return data.result;
-      } catch (e) { console.error("Redis:", e); return null; }
+      const res = await fetch(UPSTASH_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify(args)
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || res.status);
+      return data.result;
     }
     async function loadData() {
-      const raw = await redisCommand("GET", DB_KEY);
-      if (!raw) return {};
-      try { return JSON.parse(raw); } catch { return {}; }
+      // داده‌های نسخه قبلی هم خوانده می‌شود تا خانه کسی از بین نرود
+      const old = await redisCommand("GET", DB_KEY);
+      const all = old ? JSON.parse(old) : {};
+      const flat = await redisCommand("HGETALL", USERS_KEY) || [];
+      for (let i=0;i<flat.length;i+=2) all[flat[i]] = JSON.parse(flat[i+1]);
+      return all;
     }
-    async function saveData(data) {
-      await redisCommand("SET", DB_KEY, JSON.stringify(data));
+    // هر کاربر جداگانه ذخیره می‌شود تا ذخیره یکی، بقیه را پاک نکند
+    const saveUser = (name, rec) => redisCommand("HSET", USERS_KEY, name, JSON.stringify(rec));
+
+    async function hashPass(pass, salt) {
+      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({name:"PBKDF2", salt:new TextEncoder().encode(salt), iterations:150000, hash:"SHA-256"}, key, 256);
+      return Array.from(new Uint8Array(bits), b=>b.toString(16).padStart(2,'0')).join('');
     }
 
     // ========== DEFAULTS & OPTIONS ==========
@@ -231,6 +246,15 @@
     }
     setDayNight(false);
 
+    // عدد تصادفی با seed ثابت: جزیره همیشه یک شکل ساخته می‌شود
+    let seed=20260101;
+    function rand(){
+      seed=(seed+0x6D2B79F5)|0;
+      let t=Math.imul(seed^(seed>>>15),1|seed);
+      t=(t+Math.imul(t^(t>>>7),61|t))^t;
+      return ((t^(t>>>14))>>>0)/4294967296;
+    }
+
     // Island
     const geo=new THREE.CircleGeometry(ISLAND_R,72);
     const posA=geo.attributes.position;
@@ -282,13 +306,13 @@
       for(let gz=-grid/2;gz<grid/2&&count<HOUSE_COUNT;gz++){
         if(Math.abs(gx)<0.65||Math.abs(gz)<0.65)continue;
         if(Math.abs(gx%3.1)<0.35||Math.abs(gz%3.1)<0.35)continue;
-        const x=gx*spacing+(Math.random()-0.5)*0.7;
-        const z=gz*spacing+(Math.random()-0.5)*0.7;
+        const x=gx*spacing+(rand()-0.5)*0.7;
+        const z=gz*spacing+(rand()-0.5)*0.7;
         const dist=Math.sqrt(x*x+z*z);
         if(dist>ISLAND_R-8.5)continue;
         const e=Math.max(0,1-dist/ISLAND_R);
         const y=Math.sin(x*0.1)*Math.cos(z*0.12)*1.2*e*e+e*0.65+0.04;
-        const rot=(Math.floor(Math.random()*4)*Math.PI)/2;
+        const rot=(Math.floor(rand()*4)*Math.PI)/2;
         positions.push({x,y,z,rot,index:count});
         dummy.position.set(x,y+0.68,z);dummy.rotation.y=rot;dummy.scale.setScalar(1);dummy.updateMatrix();
         wallMesh.setMatrixAt(count,dummy.matrix);
@@ -309,13 +333,13 @@
     const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,120);
     const leaves=new THREE.InstancedMesh(leafGeo,leafMat,120);
     for(let i=0;i<120;i++){
-      const ang=Math.random()*Math.PI*2;
-      const r=10+Math.random()*(ISLAND_R-16);
+      const ang=rand()*Math.PI*2;
+      const r=10+rand()*(ISLAND_R-16);
       const x=Math.cos(ang)*r,z=Math.sin(ang)*r;
       const dist=Math.sqrt(x*x+z*z);
       const e=Math.max(0,1-dist/ISLAND_R);
       const y=Math.sin(x*0.1)*Math.cos(z*0.12)*1.1*e*e+0.08;
-      dummy.position.set(x,y+0.7,z);dummy.scale.setScalar(0.6+Math.random()*0.5);dummy.rotation.y=Math.random()*Math.PI;dummy.updateMatrix();
+      dummy.position.set(x,y+0.7,z);dummy.scale.setScalar(0.6+rand()*0.5);dummy.rotation.y=rand()*Math.PI;dummy.updateMatrix();
       trunks.setMatrixAt(i,dummy.matrix);
       dummy.position.set(x,y+1.75,z);dummy.updateMatrix();
       leaves.setMatrixAt(i,dummy.matrix);
@@ -347,6 +371,19 @@
       controls.maxPolarAngle=defaultLimits.maxPolarAngle;
       controls.enablePan=defaultLimits.enablePan;
       houseCenter=null;
+    }
+
+    function makeLabel(name, idx){
+      const c=document.createElement('canvas');c.width=512;c.height=112;
+      const x=c.getContext('2d');
+      x.fillStyle='rgba(18,8,36,.85)';x.fillRect(0,0,512,112);
+      x.fillStyle='#f5d0fe';x.textAlign='center';x.textBaseline='middle';x.direction='ltr';
+      x.font='bold 40px sans-serif';
+      x.fillText('@'+name+'  #'+(idx+1),256,56,490);
+      const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+      sp.scale.set(3.2,0.7,1);
+      return sp;
     }
 
     function makeDetailedHouse(custom){
@@ -395,6 +432,7 @@
       const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8),new THREE.MeshStandardMaterial({color:lightCol,emissive:lightCol,emissiveIntensity:0.9}));
       bulb.position.set(0.55,1.35,0.95);g.add(bulb);
 
+      if(currentUser){const l=makeLabel(currentUser,currentIndex);l.position.y=3;g.add(l)}
       return g;
     }
 
@@ -536,21 +574,16 @@
     }
 
     // Claimed houses glow lights
+    const claimedMarks=[];
     function refreshClaimedLights(){
-      claimedLights.forEach(l=>scene.remove(l));
-      claimedLights.length=0;
-      const claimedIdx = new Set(Object.values(db).map(v=>v.idx));
-      for(const idx of claimedIdx){
-        if(idx===currentIndex) continue;
-        const p=positions[idx];
-        if(!p) continue;
-        const user = Object.keys(db).find(k=>db[k].idx===idx);
-        const custom = (user && db[user].custom) ? db[user].custom : defaultCustom();
-        const col = LIGHT_COLORS[custom.light] || LIGHT_COLORS[0];
-        const l = new THREE.PointLight(col, 1.4, 6);
-        l.position.set(p.x, p.y+2.2, p.z);
-        scene.add(l);
-        claimedLights.push(l);
+      claimedMarks.forEach(o=>{scene.remove(o);o.material.map?.dispose();o.material.dispose()});
+      claimedMarks.length=0;
+      for(const [name,rec] of Object.entries(db)){
+        const p=positions[rec.idx];
+        if(!p||rec.idx===currentIndex) continue;
+        const l=makeLabel(name,rec.idx);
+        l.position.set(p.x,p.y+3,p.z);l.scale.multiplyScalar(0.75);
+        scene.add(l);claimedMarks.push(l);
       }
     }
 
@@ -632,41 +665,98 @@
       customPanel.classList.add('visible');
     }
 
+    let unlocked=false, busy=false;
+
+    async function claimHouse(username){
+      const taken=new Set(Object.values(db).map(v=>v.idx));
+      let idx=hashUser(username);
+      for(let n=0;n<count;n++,idx=(idx+1)%count){
+        if(taken.has(idx)) continue;
+        if(await redisCommand("HSETNX",HOUSES_KEY,idx,username)) return idx;
+        if(await redisCommand("HGET",HOUSES_KEY,idx)===username) return idx;
+      }
+      return -1;
+    }
+
     async function enterAsUser(username){
       username=username.trim().replace(/^@+/,'').toLowerCase();
-      if(!username||username.length<2){usernameInput.focus();return}
+      if(!/^[a-z0-9._]{2,30}$/.test(username)){showToast('آیدی معتبر نیست');usernameInput.focus();return}
+      if(busy) return; busy=true;
+      try{
+        db=await loadData();
+        let rec=db[username];
+        const isNew=!rec;
+        if(isNew){
+          const idx=await claimHouse(username);
+          if(idx<0){showToast('همه خانه‌ها پر شده‌اند');return}
+          rec={idx,custom:defaultCustom()};
+          await saveUser(username,rec);
+          db[username]=rec;
+        }
+        currentUser=username;unlocked=false;
+        customPanel.classList.remove('visible');
+        highlightHouse(rec.idx,rec.custom);
+        currentIndex=rec.idx;
+        refreshClaimedLights();
+        loginPanel.classList.add('hidden');infoBar.classList.add('visible');
+        document.getElementById('info-title').textContent='@'+username;
+        document.getElementById('info-sub').textContent='خانه شماره '+(rec.idx+1);
+        document.getElementById('custom-btn').style.display='inline-block';
+        showToast(isNew?'خانه جدید ساخته شد':'خوش اومدی '+username+'!');
+        if(isNew) askPassword();
+      }catch(e){console.error(e);showToast('خطا در اتصال، دوباره امتحان کن')}
+      finally{busy=false}
+    }
 
-      db = await loadData() || {};
+    const passPanel=document.getElementById('pass-panel');
+    const pass1=document.getElementById('pass1'), pass2=document.getElementById('pass2');
+    let passRecord=null, passUser=null;
 
-      currentUser=username;
-      let idx, custom;
-      if(db[username]){
-        idx = db[username].idx;
-        custom = db[username].custom || defaultCustom();
-        showToast('خوش اومدی '+username+'!');
-      } else {
-        idx = hashUser(username);
-        const taken = new Set(Object.values(db).map(v=>v.idx));
-        let tries=0;
-        while(taken.has(idx)&&tries<40){idx=(idx+1)%count;tries++}
-        custom = defaultCustom();
-        db[username] = { idx, custom };
-        await saveData(db);
-        showToast('خانه جدید برای '+username+' ساخته شد');
-      }
-      currentCustom = {...defaultCustom(), ...custom};
-      highlightHouse(idx, currentCustom);
-      refreshClaimedLights();
-      loginPanel.classList.add('hidden');infoBar.classList.add('visible');
-      document.getElementById('info-title').textContent='@'+username;
-      document.getElementById('info-sub').textContent='خانه شماره '+(idx+1);
-      document.getElementById('custom-btn').style.display='inline-block';
+    // اگر رمز ندارد: ساخت رمز، وگرنه: ورود با رمز
+    async function askPassword(){
+      try{
+        const user=currentUser;
+        const raw=await redisCommand("HGET",PASS_KEY,user);
+        if(user!==currentUser) return;
+        passUser=user;passRecord=raw?JSON.parse(raw):null;
+        pass1.value=pass2.value='';
+        pass2.style.display=passRecord?'none':'block';
+        document.getElementById('pass-title').textContent=passRecord?'🔒 رمز خانه‌ات را وارد کن':'🔑 برای خانه‌ات رمز بساز';
+        passPanel.classList.remove('hidden');
+      }catch(e){console.error(e);showToast('خطا در اتصال')}
+    }
+
+    document.getElementById('pass-ok').onclick=async ()=>{
+      if(passUser!==currentUser) return;
+      const p=pass1.value;
+      try{
+        if(passRecord){
+          if(await hashPass(p,passRecord.salt)!==passRecord.hash){showToast('رمز اشتباه است');return}
+        } else {
+          if(p.length<6){showToast('رمز حداقل ۶ کاراکتر باشد');return}
+          if(p!==pass2.value){showToast('تکرار رمز یکی نیست');return}
+          const salt=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();
+          const ok=await redisCommand("HSETNX",PASS_KEY,passUser,JSON.stringify({salt,hash:await hashPass(p,salt)}));
+          if(!ok){showToast('این خانه قبلاً رمز گرفته');passPanel.classList.add('hidden');return}
+        }
+        unlocked=true;passPanel.classList.add('hidden');openCustomPanel();
+      }catch(e){console.error(e);showToast('خطا، دوباره امتحان کن')}
+    };
+    document.getElementById('pass-cancel').onclick=()=>passPanel.classList.add('hidden');
+
+    // برگرداندن تغییرات ذخیره‌نشده
+    function revertCustom(){
+      customPanel.classList.remove('visible');
+      const saved=db[currentUser]; if(!saved) return;
+      const inside=isInside;
+      highlightHouse(saved.idx,saved.custom);
+      if(inside) enterInside();
     }
 
     document.getElementById('enter-btn').onclick=()=>enterAsUser(usernameInput.value);
     usernameInput.addEventListener('keydown',e=>{if(e.key==='Enter')enterAsUser(usernameInput.value)});
     document.getElementById('guest-btn').onclick=()=>{
-      currentUser=null;currentIndex=-1;clearHighlight();
+      clearHighlight();currentUser=null;currentIndex=-1;unlocked=false;isInside=false;passPanel.classList.add('hidden');
       document.getElementById('custom-btn').style.display='none';
       loginPanel.classList.add('hidden');infoBar.classList.add('visible');
       document.getElementById('info-title').textContent='حالت مهمان';
@@ -675,7 +765,7 @@
       refreshClaimedLights();
     };
     document.getElementById('logout-btn').onclick=()=>{
-      currentUser=null;currentIndex=-1;isInside=false;clearHighlight();
+      clearHighlight();currentUser=null;currentIndex=-1;isInside=false;unlocked=false;passPanel.classList.add('hidden');
       document.getElementById('custom-btn').style.display='none';
       customPanel.classList.remove('visible');
       infoBar.classList.remove('visible');loginPanel.classList.remove('hidden');
@@ -690,18 +780,19 @@
 
     document.getElementById('custom-btn').onclick=()=>{
       if(!currentUser) return;
-      openCustomPanel();
+      if(unlocked) openCustomPanel(); else askPassword();
     };
-    document.getElementById('close-custom-btn').onclick=()=>customPanel.classList.remove('visible');
+    document.getElementById('close-custom-btn').onclick=revertCustom;
     document.getElementById('save-custom-btn').onclick=async ()=>{
-      if(!currentUser) return;
-      db[currentUser] = { idx: currentIndex, custom: {...currentCustom} };
-      await saveData(db);
-      customPanel.classList.remove('visible');
-      showToast('تغییرات ذخیره شد ✨');
-      refreshClaimedLights();
+      if(!currentUser||!unlocked) return;
+      const rec={idx:currentIndex,custom:{...currentCustom}};
+      try{
+        await saveUser(currentUser,rec);
+        db[currentUser]=rec;
+        customPanel.classList.remove('visible');
+        showToast('تغییرات ذخیره شد ✨');
+      }catch(e){console.error(e);showToast('ذخیره نشد، دوباره امتحان کن')}
     };
-
     document.getElementById('share-btn').onclick=()=>{
       const url=currentUser?location.origin+location.pathname+'?u='+encodeURIComponent(currentUser):location.href;
       if(navigator.share)navigator.share({title:'خانه من در سیاره ایکس',url});
@@ -711,7 +802,7 @@
 
     // Init
     (async ()=>{
-      db = await loadData() || {};
+      try{db = await loadData()}catch(e){console.error(e);showToast('خطا در اتصال')}
       refreshClaimedLights();
       const urlUser=new URLSearchParams(location.search).get('u');
       if(urlUser) setTimeout(()=>enterAsUser(urlUser),700);
