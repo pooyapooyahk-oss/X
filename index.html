@@ -146,6 +146,7 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { Sky } from 'three/addons/objects/Sky.js';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
     // ========== SERVER ==========
     async function api(path, data) {
@@ -361,7 +362,7 @@
       return sp;
     }
 
-    function makeDetailedHouse(custom){
+    function makeDetailedHouse(custom, withLabel=true){
       const g=new THREE.Group();
       const wallCol=WALL_COLORS[custom.wall]||WALL_COLORS[0];
       const roofCol=ROOF_COLORS[custom.roof]||ROOF_COLORS[0];
@@ -407,7 +408,7 @@
       const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8),new THREE.MeshStandardMaterial({color:lightCol,emissive:lightCol,emissiveIntensity:0.9}));
       bulb.position.set(0.55,1.35,0.95);g.add(bulb);
 
-      if(currentUser){const l=makeLabel(currentUser,currentIndex);l.position.y=3;g.add(l)}
+      if(withLabel && currentUser){const l=makeLabel(currentUser,currentIndex);l.position.y=3;g.add(l)}
       return g;
     }
 
@@ -548,18 +549,49 @@
       showToast('برگشتی بیرون');
     }
 
-    // Claimed houses glow lights
+    // خانه‌های ثبت‌شده با شخصی‌سازی ذخیره‌شده (هم‌رنگ‌ها یکی می‌شوند تا سبک بماند)
     const claimedMarks=[];
+    function setSimpleHouse(i, visible){
+      const p=positions[i];
+      dummy.scale.setScalar(visible?1:0);
+      dummy.position.set(p.x,p.y+0.68,p.z);dummy.rotation.y=p.rot;dummy.updateMatrix();
+      wallMesh.setMatrixAt(i,dummy.matrix);
+      dummy.position.set(p.x,p.y+1.85,p.z);dummy.rotation.y=p.rot+Math.PI/4;dummy.updateMatrix();
+      roofMesh.setMatrixAt(i,dummy.matrix);
+      dummy.scale.setScalar(1);
+    }
     function refreshClaimedLights(){
-      claimedMarks.forEach(o=>{scene.remove(o);o.material.map?.dispose();o.material.dispose()});
+      claimedMarks.forEach(o=>{
+        scene.remove(o);o.material.map?.dispose();o.material.dispose();
+        if(o.isMesh) o.geometry.dispose();
+      });
       claimedMarks.length=0;
+      positions.forEach((p,i)=>{ if(i!==currentIndex) setSimpleHouse(i,true); });
+      const buckets=new Map();
       for(const [name,rec] of Object.entries(db)){
         const p=positions[rec.idx];
         if(!p||rec.idx===currentIndex) continue;
+        setSimpleHouse(rec.idx,false);
+        const house=makeDetailedHouse({...defaultCustom(),...rec.custom},false);
+        house.position.set(p.x,p.y,p.z);house.rotation.y=p.rot;house.updateMatrixWorld(true);
+        house.traverse(m=>{
+          if(!m.isMesh) return;
+          const mt=m.material, key=[mt.color.getHex(),mt.emissive.getHex(),mt.roughness].join();
+          if(!buckets.has(key)) buckets.set(key,{material:mt,geos:[]});
+          else if(buckets.get(key).material!==mt) mt.dispose();
+          buckets.get(key).geos.push(m.geometry.clone().applyMatrix4(m.matrixWorld));
+          m.geometry.dispose();
+        });
         const l=makeLabel(name,rec.idx);
         l.position.set(p.x,p.y+3,p.z);l.scale.multiplyScalar(0.75);
         scene.add(l);claimedMarks.push(l);
       }
+      buckets.forEach(({material,geos})=>{
+        const mesh=new THREE.Mesh(mergeGeometries(geos),material);
+        geos.forEach(g=>g.dispose());
+        mesh.castShadow=true;scene.add(mesh);claimedMarks.push(mesh);
+      });
+      wallMesh.instanceMatrix.needsUpdate=true;roofMesh.instanceMatrix.needsUpdate=true;
     }
 
     let camAnim=null;
@@ -642,6 +674,11 @@
 
     let unlocked=false, busy=false;
 
+    // ورود روی همین دستگاه بعد از رفرش حفظ می‌شود
+    const SESSION='sayarex_session';
+    function readSession(){try{return JSON.parse(localStorage.getItem(SESSION))||{}}catch(e){return {}}}
+    function writeSession(s){try{s?localStorage.setItem(SESSION,JSON.stringify(s)):localStorage.removeItem(SESSION)}catch(e){}}
+
     async function enterAsUser(username){
       username=username.trim().replace(/^@+/,'').toLowerCase();
       if(!/^[a-z0-9._]{2,30}$/.test(username)){showToast('آیدی معتبر نیست');usernameInput.focus();return}
@@ -651,6 +688,8 @@
         const {rec,isNew}=await api('enter',{username,count});
         db[username]=rec;
         currentUser=username;unlocked=false;
+        const saved=readSession();
+        if(saved.user===username && saved.token){authToken=saved.token;unlocked=true}
         customPanel.classList.remove('visible');
         highlightHouse(rec.idx,rec.custom);
         currentIndex=rec.idx;
@@ -660,7 +699,7 @@
         document.getElementById('info-sub').textContent='خانه شماره '+(rec.idx+1);
         document.getElementById('custom-btn').style.display='inline-block';
         showToast(isNew?'خانه جدید ساخته شد':'خوش اومدی '+username+'!');
-        if(isNew) askPassword();
+        if(isNew){writeSession({user:username});askPassword()}
       }catch(e){console.error(e);showToast('خطا در اتصال، دوباره امتحان کن ('+e.message+')')}
       finally{busy=false}
     }
@@ -690,7 +729,7 @@
       try{
         const {token}=await api('password',{username:user,password:pass1.value});
         if(user!==currentUser) return;
-        authToken=token;unlocked=true;passPanel.classList.add('hidden');openCustomPanel();
+        authToken=token;unlocked=true;writeSession({user,token});passPanel.classList.add('hidden');openCustomPanel();
       }catch(e){console.error(e);showToast(e.message)}
     };
     document.getElementById('pass-cancel').onclick=()=>passPanel.classList.add('hidden');
@@ -716,6 +755,7 @@
       refreshClaimedLights();
     };
     document.getElementById('logout-btn').onclick=()=>{
+      writeSession(null);history.replaceState(null,'',location.pathname);
       clearHighlight();currentUser=null;currentIndex=-1;isInside=false;unlocked=false;passPanel.classList.add('hidden');
       document.getElementById('custom-btn').style.display='none';
       customPanel.classList.remove('visible');
@@ -756,7 +796,9 @@
       try{db = await loadData()}catch(e){console.error(e);showToast('خطا در اتصال ('+e.message+')')}
       refreshClaimedLights();
       const urlUser=new URLSearchParams(location.search).get('u');
-      if(urlUser) setTimeout(()=>enterAsUser(urlUser),700);
+      const user=urlUser||readSession().user;
+      if(user) await enterAsUser(user);
+      document.getElementById('loading').classList.add('hidden');
     })();
 
     function animate(){
@@ -798,7 +840,7 @@
       camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
       renderer.setSize(innerWidth,innerHeight);
     });
-    setTimeout(()=>{document.getElementById('loading').classList.add('hidden');animate()},600);
+    animate();
   </script>
 </body>
 </html>

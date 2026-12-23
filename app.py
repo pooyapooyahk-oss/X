@@ -70,9 +70,7 @@ def enter():
     rec, new = users.get(name), False
     if not rec:
         taken = {u["idx"] for u in users.values()}
-        start = int(hashlib.sha256(name.encode()).hexdigest(), 16) % count
-        for n in range(count):
-            i = (start + n) % count
+        for i in range(count):   # اولین خانه خالی، به ترتیب از ۱
             if i in taken:
                 continue
             if redis("HSETNX", HOUSES, i, name) or redis("HGET", HOUSES, i) == name:
