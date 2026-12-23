@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدیریت سیاره ایکس</title>
+<style>
+body{font-family:sans-serif;background:#0b0618;color:#fff;max-width:480px;margin:auto;padding:16px}
+input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #7c3aed;background:#160b2a;color:#fff}
+button{background:#7c3aed;cursor:pointer}
+input{width:100%;box-sizing:border-box;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #322050}
+.row b{flex:1 1 100%;direction:ltr;text-align:right}
+#msg{color:#fbbf24;min-height:1.5em}
+</style>
+</head>
+<body>
+<h2>مدیریت خانه‌ها</h2>
+<input type="password" id="pw" placeholder="رمز مدیریت">
+<button id="login">ورود</button>
+<p id="msg"></p>
+<div id="panel" hidden>
+  <input id="new" placeholder="آیدی خانه جدید" dir="ltr">
+  <button id="add">افزودن خانه</button>
+  <input id="search" placeholder="جستجو" dir="ltr" style="margin-top:16px">
+  <div id="list"></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let houses=[];
+async function call(action,extra={}){
+  $('msg').textContent='...';
+  try{
+    const res=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value,action,...extra})});
+    const out=await res.json();
+    if(!res.ok) throw new Error(out.error);
+    houses=out.houses;$('panel').hidden=false;render();
+    $('msg').textContent=action==='list'?houses.length+' خانه':'انجام شد';
+    return true;
+  }catch(e){$('msg').textContent=e.message;return false}
+}
+function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b}
+function render(){
+  const q=$('search').value.trim().toLowerCase();
+  $('list').replaceChildren(...houses.filter(h=>h[1].includes(q)).map(([num,name])=>{
+    const row=document.createElement('div');row.className='row';
+    const title=document.createElement('b');title.textContent='#'+num+'  @'+name;
+    row.append(title,
+      button('تغییر شماره',()=>{
+        const v=prompt('شماره جدید (اگر پر باشد، جابه‌جا می‌شوند)',num);
+        if(v) call('move',{username:name,number:Number(v)});
+      }),
+      button('پاک کردن رمز',()=>confirm('رمز @'+name+' پاک شود؟')&&call('resetpass',{username:name})),
+      button('حذف',()=>confirm('خانه @'+name+' حذف شود؟')&&call('delete',{username:name})));
+    return row;
+  }));
+}
+$('login').onclick=()=>call('list');
+$('add').onclick=async()=>{if(await call('add',{username:$('new').value.trim().replace(/^@/,'')}))$('new').value=''};
+$('search').oninput=render;
+</script>
+</body>
+</html>

@@ -67,9 +67,10 @@
     </div>
     <div class="panel" id="login-panel">
       <h1>🪐 ورود به سیاره ایکس</h1>
-      <p>نام کاربری اینستاگرامت رو وارد کن تا خونه‌ات فعال بشه.<br>اگه اولین باره، خونه‌ات ساخته می‌شه.</p>
+      <p>نام کاربری اینستاگرامت رو وارد کن تا خونه‌ات فعال بشه.<br>اگه اولین باره، «ساخت خانه جدید» رو بزن.</p>
       <input type="text" id="username-input" placeholder="نام کاربری (بدون @)" maxlength="30" autocomplete="off"/>
-      <button class="btn btn-primary" id="enter-btn">ورود / ساخت خانه</button>
+      <button class="btn btn-primary" id="enter-btn">ورود</button>
+      <button class="btn btn-primary" id="create-btn">ساخت خانه جدید</button>
       <button class="btn btn-secondary" id="guest-btn">کاوش آزاد (مهمان)</button>
     </div>
     <div class="panel hidden" id="pass-panel" style="z-index:30">
@@ -679,13 +680,13 @@
     function readSession(){try{return JSON.parse(localStorage.getItem(SESSION))||{}}catch(e){return {}}}
     function writeSession(s){try{s?localStorage.setItem(SESSION,JSON.stringify(s)):localStorage.removeItem(SESSION)}catch(e){}}
 
-    async function enterAsUser(username){
+    async function enterAsUser(username, mode='login'){
       username=username.trim().replace(/^@+/,'').toLowerCase();
       if(!/^[a-z0-9._]{2,30}$/.test(username)){showToast('آیدی معتبر نیست');usernameInput.focus();return}
       if(busy) return; busy=true;
       try{
         db=await loadData();
-        const {rec,isNew}=await api('enter',{username,count});
+        const {rec,isNew}=await api('enter',{username,mode});
         db[username]=rec;
         currentUser=username;unlocked=false;
         const saved=readSession();
@@ -700,7 +701,7 @@
         document.getElementById('custom-btn').style.display='inline-block';
         showToast(isNew?'خانه جدید ساخته شد':'خوش اومدی '+username+'!');
         if(isNew){writeSession({user:username});askPassword()}
-      }catch(e){console.error(e);showToast('خطا در اتصال، دوباره امتحان کن ('+e.message+')')}
+      }catch(e){console.error(e);showToast(e.message)}
       finally{busy=false}
     }
 
@@ -712,7 +713,7 @@
     async function askPassword(){
       try{
         const user=currentUser;
-        const {hasPass}=await api('enter',{username:user,count});
+        const {hasPass}=await api('enter',{username:user,mode:'login'});
         if(user!==currentUser) return;
         passUser=user;hasPassword=hasPass;
         pass1.value=pass2.value='';
@@ -744,6 +745,7 @@
     }
 
     document.getElementById('enter-btn').onclick=()=>enterAsUser(usernameInput.value);
+    document.getElementById('create-btn').onclick=()=>enterAsUser(usernameInput.value,'create');
     usernameInput.addEventListener('keydown',e=>{if(e.key==='Enter')enterAsUser(usernameInput.value)});
     document.getElementById('guest-btn').onclick=()=>{
       clearHighlight();currentUser=null;currentIndex=-1;unlocked=false;isInside=false;passPanel.classList.add('hidden');
@@ -782,7 +784,10 @@
         db[currentUser]=rec;
         customPanel.classList.remove('visible');
         showToast('تغییرات ذخیره شد ✨');
-      }catch(e){console.error(e);showToast('ذخیره نشد، دوباره امتحان کن ('+e.message+')')}
+      }catch(e){
+        console.error(e);showToast('ذخیره نشد ('+e.message+')');
+        if(e.message==='اول رمز را وارد کن'){unlocked=false;writeSession({user:currentUser});askPassword()}
+      }
     };
     document.getElementById('share-btn').onclick=()=>{
       const url=currentUser?location.origin+location.pathname+'?u='+encodeURIComponent(currentUser):location.href;

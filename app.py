@@ -5,6 +5,8 @@ from werkzeug.exceptions import HTTPException
 URL = os.environ.get("UPSTASH_URL", "https://unbiased-buzzard-227891.upstash.io")
 TOKEN = os.environ.get("UPSTASH_TOKEN", "").strip().strip('"')   # توکن کامل: فقط در تنظیمات Render
 OLD, USERS, HOUSES, PASS = "sayarex_data_v2", "sayarex_users_v3", "sayarex_houses_v3", "sayarex_pass_v3"
+CAPACITY = 443   # تعداد جای خانه روی جزیره (مطابق index.html)
+ADMIN = os.environ.get("ADMIN_PASSWORD", "")   # فقط در تنظیمات Render
 KEYS = ["wall", "roof", "door", "window", "light", "rug", "painting", "sofa", "table"]
 app = Flask(__name__)
 
@@ -50,7 +52,7 @@ def transaction(cmds):
     with urllib.request.urlopen(req, timeout=10) as r:
         out = json.load(r)
     if not isinstance(out, list) or any("error" in x for x in out):
-        raise RuntimeError("renumber failed: " + str(out)[:200])
+        raise RuntimeError("transaction failed: " + str(out)[:200])
 
 
 def load():
@@ -59,7 +61,9 @@ def load():
 
 
 def sign(name):
-    return hmac.new(TOKEN.encode(), name.encode(), hashlib.sha256).hexdigest()
+    # با حذف خانه یا پاک شدن رمز، ورودهای قبلی باطل می‌شوند
+    saved = redis("HGET", PASS, name) or ""
+    return hmac.new(TOKEN.encode(), (name + saved).encode(), hashlib.sha256).hexdigest()
 
 
 def body():
@@ -93,26 +97,32 @@ def data():
     return jsonify(load())
 
 
+def create_house(name, users):
+    taken = {u["idx"] for u in users.values()}
+    for i in range(CAPACITY):   # اولین خانه خالی، به ترتیب از ۱
+        if i in taken:
+            continue
+        if redis("HSETNX", HOUSES, i, name) or redis("HGET", HOUSES, i) == name:
+            rec = {"idx": i, "custom": dict.fromkeys(KEYS, 0)}
+            return rec if redis("HSETNX", USERS, name, json.dumps(rec)) else "exists"
+    return None
+
+
 @app.post("/api/enter")
 def enter():
     d, name = body()
-    count = d.get("count")
-    if not name or not isinstance(count, int) or not 0 < count <= 700:
+    if not name:
         return fail("آیدی معتبر نیست")
     users = load()
-    rec, new = users.get(name), False
-    if not rec:
-        taken = {u["idx"] for u in users.values()}
-        for i in range(count):   # اولین خانه خالی، به ترتیب از ۱
-            if i in taken:
-                continue
-            if redis("HSETNX", HOUSES, i, name) or redis("HGET", HOUSES, i) == name:
-                rec = {"idx": i, "custom": dict.fromkeys(KEYS, 0)}
-                redis("HSETNX", USERS, name, json.dumps(rec))
-                new = True
-                break
+    rec, new = users.get(name), d.get("mode") == "create"
+    if new:
+        rec = "exists" if rec else create_house(name, users)
+        if rec == "exists":
+            return fail("خانه‌ای با این اسم وجود دارد؛ دکمه «ورود» را بزن", 409)
         if not rec:
             return fail("همه خانه‌ها پر شده‌اند")
+    elif not rec:
+        return fail("خانه‌ای با این اسم نیست", 404)
     return jsonify(rec=rec, isNew=new, hasPass=bool(redis("HEXISTS", PASS, name)))
 
 
@@ -156,3 +166,55 @@ def save():
     rec["custom"] = {k: v if type(v := custom.get(k)) is int and 0 <= v < 10 else 0 for k in KEYS}
     redis("HSET", USERS, name, json.dumps(rec))
     return jsonify(rec=rec)
+
+
+# ---------- مدیریت ----------
+@app.get("/admin")
+def admin_page():
+    return send_file("admin.html")
+
+
+@app.post("/api/admin")
+def admin():
+    d, name = body()
+    if len(ADMIN) < 12:
+        return fail("در Render متغیر ADMIN_PASSWORD را با حداقل ۱۲ کاراکتر بساز", 503)
+    if not hmac.compare_digest(str(d.get("password", "")).encode(), ADMIN.encode()):
+        return fail("رمز مدیریت اشتباه است", 403)
+    action = d.get("action")
+    users = load()
+    if action != "list":
+        if not name:
+            return fail("آیدی معتبر نیست")
+        if action == "add":
+            if name in users:
+                return fail("خانه‌ای با این اسم وجود دارد", 409)
+            if create_house(name, users) in (None, "exists"):
+                return fail("ساخته نشد")
+        elif name not in users:
+            return fail("خانه پیدا نشد", 404)
+        elif action == "delete":
+            cmds = [["HDEL", USERS, name], ["HDEL", PASS, name], ["HDEL", HOUSES, users[name]["idx"]]]
+            old = json.loads(redis("GET", OLD) or "{}")
+            if old.pop(name, None) is not None:
+                cmds.append(["SET", OLD, json.dumps(old)])
+            transaction(cmds)
+        elif action == "move":
+            number = d.get("number")
+            if type(number) is not int or not 1 <= number <= CAPACITY:
+                return fail("شماره باید بین ۱ و %d باشد" % CAPACITY)
+            new, cur = number - 1, users[name]["idx"]
+            other = next((n for n, u in users.items() if u["idx"] == new and n != name), None)
+            users[name]["idx"] = new
+            cmds = [["HDEL", HOUSES, cur], ["HSET", HOUSES, new, name],
+                    ["HSET", USERS, name, json.dumps(users[name])]]
+            if other:   # شماره پر است: جایشان عوض می‌شود
+                users[other]["idx"] = cur
+                cmds += [["HSET", HOUSES, cur, other], ["HSET", USERS, other, json.dumps(users[other])]]
+            transaction(cmds)
+        elif action == "resetpass":
+            redis("HDEL", PASS, name)
+        else:
+            return fail("دستور ناشناخته")
+        users = load()
+    return jsonify(houses=sorted(([u["idx"] + 1, n] for n, u in users.items())))
