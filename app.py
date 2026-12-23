@@ -16,13 +16,46 @@ def redis(*args):
         return json.load(r)["result"]
 
 
-def load():
+def read_users():
     old = redis("GET", OLD)
     users = json.loads(old) if old else {}
     flat = redis("HGETALL", USERS) or []
     for i in range(0, len(flat), 2):
         users[flat[i]] = json.loads(flat[i + 1])
     return users
+
+
+_renumbered = False
+
+
+def renumber():
+    """یک بار: خانه‌های قبلی را از ۱ پشت سر هم می‌کند (رنگ‌ها و رمزها حفظ می‌شوند)."""
+    global _renumbered
+    if _renumbered:
+        return
+    if not redis("GET", "sayarex_renumbered_v1"):
+        users = read_users()
+        cmds = [["SET", "sayarex_backup_before_renumber", json.dumps(users), "NX"], ["DEL", HOUSES]]
+        for i, name in enumerate(sorted(users, key=lambda n: (users[n]["idx"], n))):
+            users[name]["idx"] = i
+            cmds += [["HSET", USERS, name, json.dumps(users[name])], ["HSET", HOUSES, i, name]]
+        cmds.append(["SET", "sayarex_renumbered_v1", "1"])
+        transaction(cmds)   # همه با هم انجام می‌شوند یا هیچ‌کدام
+    _renumbered = True
+
+
+def transaction(cmds):
+    req = urllib.request.Request(URL.rstrip("/") + "/multi-exec", json.dumps(cmds).encode(),
+          {"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        out = json.load(r)
+    if not isinstance(out, list) or any("error" in x for x in out):
+        raise RuntimeError("renumber failed: " + str(out)[:200])
+
+
+def load():
+    renumber()
+    return read_users()
 
 
 def sign(name):
