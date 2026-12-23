@@ -22,7 +22,7 @@
     .panel.hidden{opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.92)}
     .panel h1{font-size:1.4rem;margin-bottom:8px;background:linear-gradient(90deg,#f5d0fe,#e879f9);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
     .panel p{color:#c4b5fd;margin-bottom:18px;font-size:.88rem;line-height:1.6}
-    input[type=text]{width:100%;padding:12px 14px;border-radius:11px;border:1px solid rgba(192,132,252,.35);background:rgba(10,5,22,.85);color:#fff;font-family:inherit;font-size:1rem;text-align:center;outline:none;margin-bottom:10px}
+    input[type=text],input[type=password]{width:100%;padding:12px 14px;border-radius:11px;border:1px solid rgba(192,132,252,.35);background:rgba(10,5,22,.85);color:#fff;font-family:inherit;font-size:1rem;text-align:center;outline:none;margin-bottom:10px}
     input:focus{border-color:#c084fc}
     .btn{width:100%;padding:12px;border-radius:11px;border:none;font-family:inherit;font-size:.95rem;font-weight:600;cursor:pointer;transition:.2s;margin-top:6px}
     .btn-primary{background:linear-gradient(135deg,#a855f7,#9333ea);color:#fff;box-shadow:0 4px 16px rgba(147,51,234,.4)}
@@ -51,6 +51,9 @@
     .loader{width:48px;height:48px;border:3px solid rgba(192,132,252,.2);border-top-color:#c084fc;border-radius:50%;animation:spin .8s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
     #loading p{color:#c4b5fd;font-size:.95rem}
+    .status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px}
+    .status-dot.ok{background:#22c55e}
+    .status-dot.err{background:#ef4444}
     @media(max-width:600px){.logo-text{font-size:1.1rem}}
   </style>
 </head>
@@ -84,9 +87,15 @@
       </div>
     </div>
     <div id="admin-panel">
-      <h3>⚙️ پنل مدیریت خانه‌ها</h3>
-      <div id="admin-list"></div>
-      <button class="btn btn-danger" id="clear-all-btn" style="margin-top:12px">پاک کردن همه داده‌ها</button>
+      <h3>⚙️ پنل مدیریت <span class="status-dot" id="db-status"></span></h3>
+      <div id="admin-login" style="margin-bottom:12px">
+        <input type="password" id="admin-pass" placeholder="رمز مدیریت"/>
+        <button class="btn btn-primary" id="admin-login-btn" style="margin-top:6px">ورود به پنل</button>
+      </div>
+      <div id="admin-content" style="display:none">
+        <div id="admin-list"></div>
+        <button class="btn btn-danger" id="clear-all-btn" style="margin-top:12px">پاک کردن همه داده‌ها</button>
+      </div>
       <button class="btn btn-secondary" id="close-admin-btn" style="margin-top:8px">بستن</button>
     </div>
   </div>
@@ -100,10 +109,44 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { Sky } from 'three/addons/objects/Sky.js';
 
-    const HOUSE_COUNT=700, ISLAND_R=70, STORAGE_KEY='sayarex_houses_v3';
-    function loadData(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY))||{}}catch{return{}}}
-    function saveData(d){localStorage.setItem(STORAGE_KEY,JSON.stringify(d))}
-    let ownedHouses=loadData();
+    // ========== UPSTASH REDIS ==========
+    const UPSTASH_URL = "https://unbiased-buzzard-227891.upstash.io";
+    const UPSTASH_TOKEN = "ggAAAAAAA3ozAAIgcDKfIB6LCpuuphQ448123eedOW5VePTNFoCfPFIbRyjN_Q";
+    const DB_KEY = "sayarex_houses";
+    const ADMIN_PASS = "sayarex2026"; // رمز پنل مدیریت - بعداً عوضش کن
+
+    async function redisCommand(...args) {
+      try {
+        const res = await fetch(UPSTASH_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${UPSTASH_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(args)
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        return data.result;
+      } catch (e) {
+        console.error("Redis error:", e);
+        return null;
+      }
+    }
+
+    async function loadHouses() {
+      const raw = await redisCommand("GET", DB_KEY);
+      if (!raw) return {};
+      try { return JSON.parse(raw); } catch { return {}; }
+    }
+
+    async function saveHouses(data) {
+      await redisCommand("SET", DB_KEY, JSON.stringify(data));
+    }
+
+    // ========== SCENE ==========
+    const HOUSE_COUNT=700, ISLAND_R=70;
+    let ownedHouses = {};
 
     const container=document.getElementById('canvas-container');
     const scene=new THREE.Scene();
@@ -124,12 +167,7 @@
     controls.minDistance=1.2;controls.maxDistance=150;
     controls.maxPolarAngle=Math.PI/2.05;controls.target.set(0,1,0);
 
-    // save default control limits
-    const defaultLimits={
-      minDistance:1.2, maxDistance:150,
-      minPolarAngle:0, maxPolarAngle:Math.PI/2.05,
-      enablePan:true
-    };
+    const defaultLimits={minDistance:1.2,maxDistance:150,minPolarAngle:0,maxPolarAngle:Math.PI/2.05,enablePan:true};
 
     const ambient=new THREE.AmbientLight(0xc4b5fd,0.38);scene.add(ambient);
     const sun=new THREE.DirectionalLight(0xffe4b5,1.25);
@@ -260,8 +298,7 @@
     scene.add(trunks);scene.add(leaves);
 
     let userHouse=null,glowLight=null,ringMesh=null,currentIndex=-1,currentUser=null,isInside=false;
-    let interiorGroup=null,interiorLights=[];
-    let houseCenter=null; // for clamping camera
+    let interiorGroup=null,interiorLights=[],houseCenter=null;
 
     function clearHighlight(){
       if(glowLight){scene.remove(glowLight);glowLight=null}
@@ -278,7 +315,6 @@
         roofMesh.setMatrixAt(currentIndex,dummy.matrix);
         wallMesh.instanceMatrix.needsUpdate=true;roofMesh.instanceMatrix.needsUpdate=true;
       }
-      // restore controls
       controls.minDistance=defaultLimits.minDistance;
       controls.maxDistance=defaultLimits.maxDistance;
       controls.minPolarAngle=defaultLimits.minPolarAngle;
@@ -291,34 +327,20 @@
       const g=new THREE.Group();
       g.position.set(p.x,p.y,p.z);
       g.rotation.y=p.rot;
-
       const floor=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.06,1.7),new THREE.MeshStandardMaterial({color:0x3b0764,roughness:0.8}));
       floor.position.y=0.03;g.add(floor);
-
       const wallMatIn=new THREE.MeshStandardMaterial({color:0xf3e8ff,roughness:0.7,side:THREE.DoubleSide});
-      const back=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.25,0.06),wallMatIn);
-      back.position.set(0,0.65,-0.82);g.add(back);
-      const left=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.25,1.7),wallMatIn);
-      left.position.set(-0.82,0.65,0);g.add(left);
-      const right=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.25,1.7),wallMatIn);
-      right.position.set(0.82,0.65,0);g.add(right);
-      const ceil=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.05,1.7),new THREE.MeshStandardMaterial({color:0xe9d5ff,roughness:0.6}));
-      ceil.position.y=1.28;g.add(ceil);
-
-      const win=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.45,0.04),new THREE.MeshStandardMaterial({color:0x67e8f9,emissive:0x22d3ee,emissiveIntensity:0.8}));
-      win.position.set(0,0.9,-0.8);g.add(win);
-
-      const table=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.08,0.4),new THREE.MeshStandardMaterial({color:0x78350f}));
-      table.position.set(0,0.35,0.1);g.add(table);
-      const leg1=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.3,0.06),new THREE.MeshStandardMaterial({color:0x78350f}));
-      leg1.position.set(-0.18,0.18,0.12);g.add(leg1);
+      const back=new THREE.Mesh(new THREE.BoxGeometry(1.7,1.25,0.06),wallMatIn);back.position.set(0,0.65,-0.82);g.add(back);
+      const left=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.25,1.7),wallMatIn);left.position.set(-0.82,0.65,0);g.add(left);
+      const right=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.25,1.7),wallMatIn);right.position.set(0.82,0.65,0);g.add(right);
+      const ceil=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.05,1.7),new THREE.MeshStandardMaterial({color:0xe9d5ff,roughness:0.6}));ceil.position.y=1.28;g.add(ceil);
+      const win=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.45,0.04),new THREE.MeshStandardMaterial({color:0x67e8f9,emissive:0x22d3ee,emissiveIntensity:0.8}));win.position.set(0,0.9,-0.8);g.add(win);
+      const table=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.08,0.4),new THREE.MeshStandardMaterial({color:0x78350f}));table.position.set(0,0.35,0.1);g.add(table);
+      const leg1=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.3,0.06),new THREE.MeshStandardMaterial({color:0x78350f}));leg1.position.set(-0.18,0.18,0.12);g.add(leg1);
       const leg2=leg1.clone();leg2.position.set(0.18,0.18,0.12);g.add(leg2);
       const leg3=leg1.clone();leg3.position.set(-0.18,0.18,-0.05);g.add(leg3);
       const leg4=leg1.clone();leg4.position.set(0.18,0.18,-0.05);g.add(leg4);
-
-      const rug=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.02,0.7),new THREE.MeshStandardMaterial({color:0x9333ea,roughness:0.9}));
-      rug.position.set(0,0.05,0.15);g.add(rug);
-
+      const rug=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.02,0.7),new THREE.MeshStandardMaterial({color:0x9333ea,roughness:0.9}));rug.position.set(0,0.05,0.15);g.add(rug);
       return g;
     }
 
@@ -326,25 +348,20 @@
       clearHighlight();
       currentIndex=index;isInside=false;
       const p=positions[index];if(!p)return;
-
       userHouse=makeHouseGeo();
       userHouse.position.set(p.x,p.y,p.z);
       userHouse.rotation.y=p.rot;
       userHouse.scale.setScalar(1.12);
       scene.add(userHouse);
-
       dummy.position.set(0,-50,0);dummy.scale.set(0,0,0);dummy.updateMatrix();
       wallMesh.setMatrixAt(index,dummy.matrix);roofMesh.setMatrixAt(index,dummy.matrix);
       wallMesh.instanceMatrix.needsUpdate=true;roofMesh.instanceMatrix.needsUpdate=true;
-
       glowLight=new THREE.PointLight(0xf0abfc,2.6,13);
       glowLight.position.set(p.x,p.y+2.8,p.z);scene.add(glowLight);
-
       const ringGeo=new THREE.RingGeometry(1.7,2.3,28);
       const ringMat=new THREE.MeshBasicMaterial({color:0xe879f9,side:THREE.DoubleSide,transparent:true,opacity:0.7});
       ringMesh=new THREE.Mesh(ringGeo,ringMat);
       ringMesh.rotation.x=-Math.PI/2;ringMesh.position.set(p.x,p.y+0.16,p.z);scene.add(ringMesh);
-
       animateCam(new THREE.Vector3(p.x+2.5,p.y+7.5,p.z+11),new THREE.Vector3(p.x,p.y+1,p.z));
       document.getElementById('enter-house-btn').textContent='🚪 ورود به داخل';
     }
@@ -352,43 +369,19 @@
     function enterInside(){
       if(currentIndex<0)return;
       const p=positions[currentIndex];
-
       if(userHouse){scene.remove(userHouse);userHouse=null}
       if(glowLight){scene.remove(glowLight);glowLight=null}
       if(ringMesh){scene.remove(ringMesh);ringMesh=null}
-
-      interiorGroup=makeInterior(p);
-      scene.add(interiorGroup);
-
-      // lights
-      const ceilingLight=new THREE.PointLight(0xfce7f3,1.8,4.5);
-      ceilingLight.position.set(p.x,p.y+1.15,p.z);
-      scene.add(ceilingLight);interiorLights.push(ceilingLight);
-
-      const lampLight=new THREE.PointLight(0xfbbf24,1.4,3.2);
-      lampLight.position.set(p.x,p.y+0.55,p.z+0.1);
-      scene.add(lampLight);interiorLights.push(lampLight);
-
-      const windowLight=new THREE.PointLight(0x67e8f9,0.9,3.5);
-      windowLight.position.set(p.x,p.y+0.9,p.z-0.6);
-      scene.add(windowLight);interiorLights.push(windowLight);
-
-      const fill=new THREE.PointLight(0xc084fc,0.6,4);
-      fill.position.set(p.x-0.3,p.y+0.7,p.z);
-      scene.add(fill);interiorLights.push(fill);
-
-      // LOCK camera inside house
-      houseCenter=new THREE.Vector3(p.x, p.y+0.75, p.z);
-      controls.minDistance=0.35;
-      controls.maxDistance=0.95;
-      controls.minPolarAngle=Math.PI*0.25;
-      controls.maxPolarAngle=Math.PI*0.72;
+      interiorGroup=makeInterior(p);scene.add(interiorGroup);
+      const ceilingLight=new THREE.PointLight(0xfce7f3,1.8,4.5);ceilingLight.position.set(p.x,p.y+1.15,p.z);scene.add(ceilingLight);interiorLights.push(ceilingLight);
+      const lampLight=new THREE.PointLight(0xfbbf24,1.4,3.2);lampLight.position.set(p.x,p.y+0.55,p.z+0.1);scene.add(lampLight);interiorLights.push(lampLight);
+      const windowLight=new THREE.PointLight(0x67e8f9,0.9,3.5);windowLight.position.set(p.x,p.y+0.9,p.z-0.6);scene.add(windowLight);interiorLights.push(windowLight);
+      const fill=new THREE.PointLight(0xc084fc,0.6,4);fill.position.set(p.x-0.3,p.y+0.7,p.z);scene.add(fill);interiorLights.push(fill);
+      houseCenter=new THREE.Vector3(p.x,p.y+0.75,p.z);
+      controls.minDistance=0.35;controls.maxDistance=0.95;
+      controls.minPolarAngle=Math.PI*0.25;controls.maxPolarAngle=Math.PI*0.72;
       controls.enablePan=false;
-
-      const insidePos=new THREE.Vector3(p.x, p.y+0.95, p.z+0.45);
-      const lookAt=new THREE.Vector3(p.x, p.y+0.8, p.z-0.4);
-      animateCam(insidePos,lookAt);
-
+      animateCam(new THREE.Vector3(p.x,p.y+0.95,p.z+0.45),new THREE.Vector3(p.x,p.y+0.8,p.z-0.4));
       isInside=true;
       document.getElementById('enter-house-btn').textContent='🚪 برگشت بیرون';
       showToast('وارد خونه شدی 🏠');
@@ -397,17 +390,13 @@
     function exitInside(){
       if(currentIndex<0)return;
       if(interiorGroup){scene.remove(interiorGroup);interiorGroup=null}
-      interiorLights.forEach(l=>scene.remove(l));
-      interiorLights=[];
+      interiorLights.forEach(l=>scene.remove(l));interiorLights=[];
       houseCenter=null;
-
-      // restore controls
       controls.minDistance=defaultLimits.minDistance;
       controls.maxDistance=defaultLimits.maxDistance;
       controls.minPolarAngle=defaultLimits.minPolarAngle;
       controls.maxPolarAngle=defaultLimits.maxPolarAngle;
       controls.enablePan=defaultLimits.enablePan;
-
       highlightHouse(currentIndex);
       isInside=false;
       document.getElementById('enter-house-btn').textContent='🚪 ورود به داخل';
@@ -424,6 +413,7 @@
     const infoBar=document.getElementById('info-bar');
     const adminPanel=document.getElementById('admin-panel');
     const usernameInput=document.getElementById('username-input');
+    let isAdmin=false;
 
     function showToast(msg){
       const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
@@ -434,18 +424,25 @@
       for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
       return h%count;
     }
-    function enterAsUser(username){
+
+    async function enterAsUser(username){
       username=username.trim().replace(/^@+/,'').toLowerCase();
       if(!username||username.length<2){usernameInput.focus();return}
+
+      // refresh from DB
+      ownedHouses = await loadHouses() || {};
+
       currentUser=username;let idx;
       if(ownedHouses[username]!==undefined){
-        idx=ownedHouses[username];showToast('خوش اومدی '+username+'!');
+        idx=ownedHouses[username];
+        showToast('خوش اومدی '+username+'!');
       }else{
         idx=hashUser(username);
         const taken=new Set(Object.values(ownedHouses));
         let tries=0;
         while(taken.has(idx)&&tries<40){idx=(idx+1)%count;tries++}
-        ownedHouses[username]=idx;saveData(ownedHouses);
+        ownedHouses[username]=idx;
+        await saveHouses(ownedHouses);
         showToast('خانه جدید برای '+username+' ساخته شد');
       }
       highlightHouse(idx);
@@ -471,8 +468,7 @@
 
     document.getElementById('enter-house-btn').onclick=()=>{
       if(currentIndex<0){showToast('اول خونه‌ات رو انتخاب کن');return}
-      if(!isInside) enterInside();
-      else exitInside();
+      if(!isInside) enterInside(); else exitInside();
     };
 
     document.getElementById('share-btn').onclick=()=>{
@@ -481,11 +477,36 @@
       else navigator.clipboard.writeText(url).then(()=>showToast('لینک کپی شد'));
     };
     document.getElementById('daynight-btn').onclick=()=>setDayNight(!isNight);
-    document.getElementById('admin-btn').onclick=()=>{adminPanel.classList.toggle('visible');renderAdmin()};
+
+    // Admin
+    document.getElementById('admin-btn').onclick=()=>{
+      adminPanel.classList.toggle('visible');
+      if(adminPanel.classList.contains('visible')){
+        document.getElementById('admin-login').style.display = isAdmin ? 'none' : 'block';
+        document.getElementById('admin-content').style.display = isAdmin ? 'block' : 'none';
+        if(isAdmin) renderAdmin();
+      }
+    };
     document.getElementById('close-admin-btn').onclick=()=>adminPanel.classList.remove('visible');
 
-    function renderAdmin(){
+    document.getElementById('admin-login-btn').onclick=async ()=>{
+      const pass=document.getElementById('admin-pass').value;
+      if(pass===ADMIN_PASS){
+        isAdmin=true;
+        document.getElementById('admin-login').style.display='none';
+        document.getElementById('admin-content').style.display='block';
+        await renderAdmin();
+        showToast('ورود به پنل مدیریت موفق');
+      }else{
+        showToast('رمز اشتباه است');
+      }
+    };
+
+    async function renderAdmin(){
+      ownedHouses = await loadHouses() || {};
       const list=document.getElementById('admin-list');
+      const status=document.getElementById('db-status');
+      status.className='status-dot ok';
       const entries=Object.entries(ownedHouses);
       if(entries.length===0){list.innerHTML='<div class="admin-empty">هنوز هیچ خونه‌ای ثبت نشده</div>';return}
       list.innerHTML=entries.map(([user,idx])=>
@@ -497,22 +518,32 @@
       if(isInside)exitInside();
       highlightHouse(idx);adminPanel.classList.remove('visible');
       const user=Object.keys(ownedHouses).find(k=>ownedHouses[k]===idx);
-      if(user){currentUser=user;document.getElementById('info-title').textContent='@'+user;document.getElementById('info-sub').textContent='خانه شماره '+(idx+1)}
+      if(user){currentUser=user;document.getElementById('info-title').textContent='@'+user;document.getElementById('info-sub').textContent='خانه شماره '+(idx+1);infoBar.classList.add('visible');loginPanel.classList.add('hidden')}
     };
-    document.getElementById('clear-all-btn').onclick=()=>{
-      if(confirm('همه داده‌های خانه‌ها پاک بشه؟')){ownedHouses={};saveData(ownedHouses);renderAdmin();showToast('همه داده‌ها پاک شد')}
+    document.getElementById('clear-all-btn').onclick=async ()=>{
+      if(confirm('همه داده‌های خانه‌ها پاک بشه؟')){
+        ownedHouses={};
+        await saveHouses(ownedHouses);
+        await renderAdmin();
+        showToast('همه داده‌ها پاک شد');
+      }
     };
 
-    const urlUser=new URLSearchParams(location.search).get('u');
-    if(urlUser)setTimeout(()=>enterAsUser(urlUser),700);
+    // Init
+    (async ()=>{
+      ownedHouses = await loadHouses() || {};
+      const status=document.getElementById('db-status');
+      if(Object.keys(ownedHouses).length>=0) status.className='status-dot ok';
+      else status.className='status-dot err';
+
+      const urlUser=new URLSearchParams(location.search).get('u');
+      if(urlUser) setTimeout(()=>enterAsUser(urlUser),700);
+    })();
 
     function animate(){
       requestAnimationFrame(animate);
       controls.update();
-
-      // Keep camera locked inside house
       if(isInside && houseCenter){
-        // clamp distance
         const dist=camera.position.distanceTo(houseCenter);
         if(dist>0.95){
           const dir=camera.position.clone().sub(houseCenter).normalize();
@@ -522,10 +553,8 @@
           const dir=camera.position.clone().sub(houseCenter).normalize();
           camera.position.copy(houseCenter).add(dir.multiplyScalar(0.35));
         }
-        // keep target near center
         controls.target.lerp(houseCenter,0.15);
       }
-
       const t=performance.now()*0.001;
       if(camAnim){
         camAnim.t+=0.025;const k=Math.min(1,camAnim.t);
