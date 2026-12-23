@@ -1,8 +1,9 @@
-import os, re, json, hmac, hashlib, secrets, urllib.request
+import os, re, json, hmac, hashlib, secrets, urllib.request, urllib.error
 from flask import Flask, request, jsonify, send_file
+from werkzeug.exceptions import HTTPException
 
 URL = os.environ.get("UPSTASH_URL", "https://unbiased-buzzard-227891.upstash.io")
-TOKEN = os.environ.get("UPSTASH_TOKEN", "")   # توکن کامل: فقط در تنظیمات Render
+TOKEN = os.environ.get("UPSTASH_TOKEN", "").strip().strip('"')   # توکن کامل: فقط در تنظیمات Render
 OLD, USERS, HOUSES, PASS = "sayarex_data_v2", "sayarex_users_v3", "sayarex_houses_v3", "sayarex_pass_v3"
 KEYS = ["wall", "roof", "door", "window", "light", "rug", "painting", "sofa", "table"]
 app = Flask(__name__)
@@ -36,6 +37,17 @@ def body():
 
 def fail(msg, code=400):
     return jsonify(error=msg), code
+
+
+@app.errorhandler(Exception)
+def on_error(e):
+    if isinstance(e, HTTPException):
+        return e
+    if not TOKEN:
+        return fail("متغیر UPSTASH_TOKEN در Render تنظیم نشده", 500)
+    msg = e.read().decode(errors="replace")[:200] if isinstance(e, urllib.error.HTTPError) else str(e)
+    app.logger.exception("database error")
+    return fail("خطای دیتابیس: " + msg.replace(TOKEN, "***"), 500)
 
 
 @app.get("/")
