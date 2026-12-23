@@ -147,39 +147,14 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { Sky } from 'three/addons/objects/Sky.js';
 
-    // ========== UPSTASH ==========
-    const UPSTASH_URL = "https://unbiased-buzzard-227891.upstash.io";
-    const UPSTASH_TOKEN = "ggAAAAAAA3ozAAIgcDKfIB6LCpuuphQ448123eedOW5VePTNFoCfPFIbRyjN_Q";
-    const DB_KEY = "sayarex_data_v2";
-
-    const USERS_KEY="sayarex_users_v3", HOUSES_KEY="sayarex_houses_v3", PASS_KEY="sayarex_pass_v3";
-
-    async function redisCommand(...args) {
-      const res = await fetch(UPSTASH_URL, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${UPSTASH_TOKEN}`, "Content-Type": "application/json" },
-        body: JSON.stringify(args)
-      });
-      const data = await res.json();
-      if (!res.ok || data.error) throw new Error(data.error || res.status);
-      return data.result;
+    // ========== SERVER ==========
+    async function api(path, data) {
+      const res = await fetch('/api/'+path, data ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)} : undefined);
+      const out = await res.json().catch(()=>({}));
+      if (!res.ok) throw new Error(out.error || 'کد '+res.status);
+      return out;
     }
-    async function loadData() {
-      // داده‌های نسخه قبلی هم خوانده می‌شود تا خانه کسی از بین نرود
-      const old = await redisCommand("GET", DB_KEY);
-      const all = old ? JSON.parse(old) : {};
-      const flat = await redisCommand("HGETALL", USERS_KEY) || [];
-      for (let i=0;i<flat.length;i+=2) all[flat[i]] = JSON.parse(flat[i+1]);
-      return all;
-    }
-    // هر کاربر جداگانه ذخیره می‌شود تا ذخیره یکی، بقیه را پاک نکند
-    const saveUser = (name, rec) => redisCommand("HSET", USERS_KEY, name, JSON.stringify(rec));
-
-    async function hashPass(pass, salt) {
-      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]);
-      const bits = await crypto.subtle.deriveBits({name:"PBKDF2", salt:new TextEncoder().encode(salt), iterations:150000, hash:"SHA-256"}, key, 256);
-      return Array.from(new Uint8Array(bits), b=>b.toString(16).padStart(2,'0')).join('');
-    }
+    const loadData = () => api('data');
 
     // ========== DEFAULTS & OPTIONS ==========
     const WALL_COLORS = [0xf5f3ff, 0xfef3c7, 0xdbeafe, 0xfce7f3, 0xd1fae5, 0xffedd5, 0xe0e7ff];
@@ -667,32 +642,14 @@
 
     let unlocked=false, busy=false;
 
-    async function claimHouse(username){
-      const taken=new Set(Object.values(db).map(v=>v.idx));
-      let idx=hashUser(username);
-      for(let n=0;n<count;n++,idx=(idx+1)%count){
-        if(taken.has(idx)) continue;
-        if(await redisCommand("HSETNX",HOUSES_KEY,idx,username)) return idx;
-        if(await redisCommand("HGET",HOUSES_KEY,idx)===username) return idx;
-      }
-      return -1;
-    }
-
     async function enterAsUser(username){
       username=username.trim().replace(/^@+/,'').toLowerCase();
       if(!/^[a-z0-9._]{2,30}$/.test(username)){showToast('آیدی معتبر نیست');usernameInput.focus();return}
       if(busy) return; busy=true;
       try{
         db=await loadData();
-        let rec=db[username];
-        const isNew=!rec;
-        if(isNew){
-          const idx=await claimHouse(username);
-          if(idx<0){showToast('همه خانه‌ها پر شده‌اند');return}
-          rec={idx,custom:defaultCustom()};
-          await saveUser(username,rec);
-          db[username]=rec;
-        }
+        const {rec,isNew}=await api('enter',{username,count});
+        db[username]=rec;
         currentUser=username;unlocked=false;
         customPanel.classList.remove('visible');
         highlightHouse(rec.idx,rec.custom);
@@ -710,37 +667,31 @@
 
     const passPanel=document.getElementById('pass-panel');
     const pass1=document.getElementById('pass1'), pass2=document.getElementById('pass2');
-    let passRecord=null, passUser=null;
+    let hasPassword=false, passUser=null, authToken=null;
 
     // اگر رمز ندارد: ساخت رمز، وگرنه: ورود با رمز
     async function askPassword(){
       try{
         const user=currentUser;
-        const raw=await redisCommand("HGET",PASS_KEY,user);
+        const {hasPass}=await api('enter',{username:user,count});
         if(user!==currentUser) return;
-        passUser=user;passRecord=raw?JSON.parse(raw):null;
+        passUser=user;hasPassword=hasPass;
         pass1.value=pass2.value='';
-        pass2.style.display=passRecord?'none':'block';
-        document.getElementById('pass-title').textContent=passRecord?'🔒 رمز خانه‌ات را وارد کن':'🔑 برای خانه‌ات رمز بساز';
+        pass2.style.display=hasPass?'none':'block';
+        document.getElementById('pass-title').textContent=hasPass?'🔒 رمز خانه‌ات را وارد کن':'🔑 برای خانه‌ات رمز بساز';
         passPanel.classList.remove('hidden');
-      }catch(e){console.error(e);showToast('خطا در اتصال ('+e.message+')')}
+      }catch(e){console.error(e);showToast('خطا: '+e.message)}
     }
 
     document.getElementById('pass-ok').onclick=async ()=>{
-      if(passUser!==currentUser) return;
-      const p=pass1.value;
+      const user=passUser;
+      if(user!==currentUser) return;
+      if(!hasPassword && pass1.value!==pass2.value){showToast('تکرار رمز یکی نیست');return}
       try{
-        if(passRecord){
-          if(await hashPass(p,passRecord.salt)!==passRecord.hash){showToast('رمز اشتباه است');return}
-        } else {
-          if(p.length<6){showToast('رمز حداقل ۶ کاراکتر باشد');return}
-          if(p!==pass2.value){showToast('تکرار رمز یکی نیست');return}
-          const salt=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();
-          const ok=await redisCommand("HSETNX",PASS_KEY,passUser,JSON.stringify({salt,hash:await hashPass(p,salt)}));
-          if(!ok){showToast('این خانه قبلاً رمز گرفته');passPanel.classList.add('hidden');return}
-        }
-        unlocked=true;passPanel.classList.add('hidden');openCustomPanel();
-      }catch(e){console.error(e);showToast('خطا، دوباره امتحان کن ('+e.message+')')}
+        const {token}=await api('password',{username:user,password:pass1.value});
+        if(user!==currentUser) return;
+        authToken=token;unlocked=true;passPanel.classList.add('hidden');openCustomPanel();
+      }catch(e){console.error(e);showToast(e.message)}
     };
     document.getElementById('pass-cancel').onclick=()=>passPanel.classList.add('hidden');
 
@@ -787,7 +738,7 @@
       if(!currentUser||!unlocked) return;
       const rec={idx:currentIndex,custom:{...currentCustom}};
       try{
-        await saveUser(currentUser,rec);
+        await api('save',{username:currentUser,custom:rec.custom,token:authToken});
         db[currentUser]=rec;
         customPanel.classList.remove('visible');
         showToast('تغییرات ذخیره شد ✨');
