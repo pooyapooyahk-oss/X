@@ -212,12 +212,9 @@ def admin():
                 users[other]["idx"] = cur
                 cmds += [["HSET", HOUSES, cur, other], ["HSET", USERS, other, json.dumps(users[other])]]
             transaction(cmds)
-        elif action == "vip":   # خانه لوکس: روشن / خاموش
-            users[name]["vip"] = not users[name].get("vip", False)
-            redis("HSET", USERS, name, json.dumps(users[name]))
         elif action == "resetpass":
             redis("HDEL", PASS, name)
         else:
             return fail("دستور ناشناخته")
         users = load()
-    return jsonify(houses=sorted(([u["idx"] + 1, n, u.get("vip", False)] for n, u in users.items())))
+    return jsonify(houses=sorted(([u["idx"] + 1, n] for n, u in users.items())))

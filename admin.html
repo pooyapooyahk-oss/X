@@ -41,11 +41,10 @@ async function call(action,extra={}){
 function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b}
 function render(){
   const q=$('search').value.trim().toLowerCase();
-  $('list').replaceChildren(...houses.filter(h=>h[1].includes(q)).map(([num,name,vip])=>{
+  $('list').replaceChildren(...houses.filter(h=>h[1].includes(q)).map(([num,name])=>{
     const row=document.createElement('div');row.className='row';
-    const title=document.createElement('b');title.textContent=(vip?'👑 ':'')+'#'+num+'  @'+name;
+    const title=document.createElement('b');title.textContent='#'+num+'  @'+name;
     row.append(title,
-      button(vip?'برداشتن لوکس':'👑 لوکس کن',()=>call('vip',{username:name})),
       button('تغییر شماره',()=>{
         const v=prompt('شماره جدید (اگر پر باشد، جابه‌جا می‌شوند)',num);
         if(v) call('move',{username:name,number:Number(v)});

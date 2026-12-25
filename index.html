@@ -56,7 +56,7 @@
   </style>
 </head>
 <body>
-  <div id="loading"><div class="loader"></div><p>در حال آماده‌سازی جزیره...</p></div>
+  <div id="loading"><div class="loader"></div><p>سیاره در حال بارگذاری...</p></div>
   <div id="canvas-container"></div>
   <div id="ui">
     <div class="top-bar">
@@ -87,6 +87,7 @@
       </div>
       <div class="info-actions">
         <button id="enter-house-btn">🚪 ورود به داخل</button>
+        <button id="hall-btn">🏛️ تالار شهر</button>
         <button id="custom-btn" style="display:none">🎨 شخصی‌سازی</button>
         <button id="share-btn">📤 اشتراک</button>
         <button id="logout-btn">خروج</button>
@@ -191,10 +192,17 @@
     container.appendChild(renderer.domElement);
 
     const controls=new OrbitControls(camera,renderer.domElement);
-    controls.enableDamping=true;controls.dampingFactor=0.08;
-    controls.minDistance=1.2;controls.maxDistance=150;
-    controls.maxPolarAngle=Math.PI/2.05;controls.target.set(0,1,0);
-    const defaultLimits={minDistance:1.2,maxDistance:150,minPolarAngle:0,maxPolarAngle:Math.PI/2.05,enablePan:true};
+    controls.enableDamping=true;controls.dampingFactor=0.07;
+    controls.minDistance=1.2;controls.maxDistance=160;
+    controls.maxPolarAngle=Math.PI/2.02;controls.target.set(0,2,0);
+    controls.enablePan=true;
+    controls.screenSpacePanning=true;
+    controls.panSpeed=1.15;
+    controls.rotateSpeed=0.85;
+    controls.zoomSpeed=1.1;
+    // لمس: یک انگشت چرخش، دو انگشت زوم+جابجایی آزاد
+    controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_PAN};
+    const defaultLimits={minDistance:1.2,maxDistance:160,minPolarAngle:0,maxPolarAngle:Math.PI/2.02,enablePan:true};
 
     const ambient=new THREE.AmbientLight(0xc4b5fd,0.38);scene.add(ambient);
     const sun=new THREE.DirectionalLight(0xffe4b5,1.25);
@@ -242,77 +250,237 @@
       posA.setZ(i,n*e*e+e*0.65);
     }
     geo.computeVertexNormals();
-    const island=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x1f6f5c,roughness:0.95}));
+    const island=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x34d399,roughness:0.85}));
     island.rotation.x=-Math.PI/2;island.receiveShadow=true;scene.add(island);
     const sand=new THREE.Mesh(new THREE.RingGeometry(ISLAND_R-1,ISLAND_R+4.5,40),new THREE.MeshStandardMaterial({color:0xfbbf24,roughness:1}));
     sand.rotation.x=-Math.PI/2;sand.position.y=0.09;scene.add(sand);
     const water=new THREE.Mesh(new THREE.CircleGeometry(ISLAND_R+55,40),new THREE.MeshStandardMaterial({color:0x0ea5e9,transparent:true,opacity:0.7,roughness:0.2}));
     water.rotation.x=-Math.PI/2;water.position.y=-0.55;scene.add(water);
 
-    // ========== جنگل، رودخانه و کوچه‌های سنگ‌فرش ==========
-    const groundY=(x,z)=>0.65*Math.max(0,1-Math.hypot(x,z)/ISLAND_R);
-    const riverX=z=>Math.sin(z*0.16)*1.3+Math.sin(z*0.07)*0.6;
-    const LANES=[-41.65,-26.95,-12.25,12.25,26.95,41.65];
-
-    function paint(draw){
-      const c=document.createElement('canvas');c.width=c.height=128;
-      draw(c.getContext('2d'));
-      const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
-      t.wrapS=t.wrapT=THREE.RepeatWrapping;
-      return t;
+    // Roads
+    const roadMat=new THREE.MeshStandardMaterial({color:0x4c1d95,roughness:0.7});
+    const mainR1=new THREE.Mesh(new THREE.PlaneGeometry(ISLAND_R*1.45,2.2),roadMat);
+    mainR1.rotation.x=-Math.PI/2;mainR1.position.y=0.14;scene.add(mainR1);
+    const mainR2=new THREE.Mesh(new THREE.PlaneGeometry(2.2,ISLAND_R*1.45),roadMat);
+    mainR2.rotation.x=-Math.PI/2;mainR2.position.y=0.14;scene.add(mainR2);
+    for(let i=-2;i<=2;i++){
+      if(i===0)continue;
+      const o=i*16.5;
+      const r1=new THREE.Mesh(new THREE.PlaneGeometry(ISLAND_R*1.15,1.3),roadMat);
+      r1.rotation.x=-Math.PI/2;r1.position.set(0,0.13,o);scene.add(r1);
+      const r2=new THREE.Mesh(new THREE.PlaneGeometry(1.3,ISLAND_R*1.15),roadMat);
+      r2.rotation.x=-Math.PI/2;r2.position.set(o,0.13,0);scene.add(r2);
     }
-    const stoneTex=paint(g=>{
-      g.fillStyle='#3b3550';g.fillRect(0,0,128,128);
-      const tones=['#b9b2c9','#9f98b3','#cbc4d6','#8d87a3'];
-      for(let row=0;row<5;row++)for(let col=-1;col<5;col++){
-        g.fillStyle=tones[(row*3+col+5)%4];
-        g.beginPath();g.ellipse(col*32+(row%2)*16+16,row*25.6+12.8,14,10.5,0,0,Math.PI*2);g.fill();
-      }
-    });
-    const waterTex=paint(g=>{
-      g.fillStyle='#1d8fd8';g.fillRect(0,0,128,128);
-      g.strokeStyle='rgba(220,245,255,.55)';g.lineWidth=3;
-      for(let i=0;i<9;i++){const x=(i*47)%110,y=(i*31)%128;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+9,y+6,x+18,y);g.stroke()}
-    });
 
-    // نوار خمیده‌ای که روی شیب زمین می‌نشیند
-    function ribbon(point, from, to, width, lift, material){
-      const n=80, pos=[], uv=[], ids=[];
-      let len=0, prev=point(from);
-      for(let i=0;i<=n;i++){
-        const t=from+(to-from)*i/n, [x,z]=point(t), [ax,az]=point(t+0.1);
-        const d=Math.hypot(ax-x,az-z), nx=-(az-z)/d*width/2, nz=(ax-x)/d*width/2;
-        len+=Math.hypot(x-prev[0],z-prev[1]);prev=[x,z];
-        for(const s of [1,-1]){
-          const px=x+nx*s, pz=z+nz*s;
-          pos.push(px,groundY(px,pz)+lift,pz);uv.push(s>0?0:1,len/width);
+    // ========== تالار شهر (وسط جزیره) ==========
+    const hallGroup=new THREE.Group();
+    hallGroup.name='townHall';
+    const hallClickMeshes=[]; // برای raycast
+    function addHallMesh(mesh,clickable){
+      mesh.castShadow=true;mesh.receiveShadow=true;
+      hallGroup.add(mesh);
+      if(clickable!==false) hallClickMeshes.push(mesh);
+    }
+    // سکو / پله‌ها (جمع‌وجور تا با خانه‌های اطراف تداخل نکند)
+    const plinth=new THREE.Mesh(new THREE.BoxGeometry(8.2,0.4,8.2),new THREE.MeshStandardMaterial({color:0x4c1d95,roughness:0.65}));
+    plinth.position.y=0.32;addHallMesh(plinth);
+    const step1=new THREE.Mesh(new THREE.BoxGeometry(7.0,0.26,7.0),new THREE.MeshStandardMaterial({color:0x5b21b6,roughness:0.6}));
+    step1.position.y=0.65;addHallMesh(step1);
+    const step2=new THREE.Mesh(new THREE.BoxGeometry(6.0,0.26,6.0),new THREE.MeshStandardMaterial({color:0x6d28d9,roughness:0.55}));
+    step2.position.y=0.92;addHallMesh(step2);
+    // بدنه اصلی
+    const hallBody=new THREE.Mesh(new THREE.BoxGeometry(5.4,4.6,5.4),new THREE.MeshStandardMaterial({color:0xf5f3ff,roughness:0.55,metalness:0.08}));
+    hallBody.position.y=3.35;addHallMesh(hallBody);
+    // ستون‌ها
+    const colMat=new THREE.MeshStandardMaterial({color:0xfbbf24,roughness:0.35,metalness:0.25});
+    for(const [cx,cz] of [[-2.4,-2.4],[2.4,-2.4],[-2.4,2.4],[2.4,2.4],[-2.4,0],[2.4,0],[0,-2.4],[0,2.4]]){
+      const col=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.34,4.8,10),colMat);
+      col.position.set(cx,3.4,cz);addHallMesh(col);
+      const cap=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.18,0.75),colMat);
+      cap.position.set(cx,5.85,cz);addHallMesh(cap);
+    }
+    // گنبد
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(2.6,24,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xa855f7,roughness:0.35,metalness:0.2,emissive:0x7c3aed,emissiveIntensity:0.15}));
+    dome.position.y=5.85;addHallMesh(dome);
+    const domeTip=new THREE.Mesh(new THREE.ConeGeometry(0.4,1.1,8),new THREE.MeshStandardMaterial({color:0xfbbf24,metalness:0.4,roughness:0.3}));
+    domeTip.position.y=8.7;addHallMesh(domeTip);
+    // در ورودی بزرگ
+    const hallDoor=new THREE.Mesh(new THREE.BoxGeometry(1.6,2.6,0.18),new THREE.MeshStandardMaterial({color:0x7c3aed,emissive:0x6d28d9,emissiveIntensity:0.35,roughness:0.4}));
+    hallDoor.position.set(0,2.4,2.78);addHallMesh(hallDoor);
+    // پنجره‌های نورانی
+    const winMat=new THREE.MeshStandardMaterial({color:0x67e8f9,emissive:0x22d3ee,emissiveIntensity:0.9,roughness:0.2});
+    for(const [wx,wz,wy] of [[-1.7,2.75,3.6],[1.7,2.75,3.6],[-1.7,2.75,4.7],[1.7,2.75,4.7],[2.75,-1.4,3.8],[2.75,1.4,3.8],[-2.75,-1.4,3.8],[-2.75,1.4,3.8]]){
+      const w=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.85,0.1),winMat);
+      w.position.set(wx,wy,wz);addHallMesh(w);
+    }
+    // پرچم / بنر
+    const banner=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.85,0.08),new THREE.MeshStandardMaterial({color:0xec4899,emissive:0xdb2777,emissiveIntensity:0.25}));
+    banner.position.set(0,6.7,2.6);addHallMesh(banner);
+    // لیبل تالار
+    (function(){
+      const c=document.createElement('canvas');c.width=640;c.height=128;
+      const x=c.getContext('2d');
+      x.fillStyle='rgba(18,8,36,.88)';x.fillRect(0,0,640,128);
+      x.fillStyle='#f5d0fe';x.font='bold 52px Vazirmatn,sans-serif';x.textAlign='center';x.textBaseline='middle';
+      x.fillText('🏛️ تالار شهر',320,64);
+      const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+      const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+      sp.scale.set(6.5,1.3,1);sp.position.set(0,10.2,0);hallGroup.add(sp);
+    })();
+    // نور تالار
+    const hallGlow=new THREE.PointLight(0xc084fc,2.5,28);
+    hallGlow.position.set(0,7,0);hallGroup.add(hallGlow);
+    const hallGlow2=new THREE.PointLight(0xfbbf24,1.4,18);
+    hallGlow2.position.set(0,3.5,4);hallGroup.add(hallGlow2);
+    scene.add(hallGroup);
+
+    let isInHall=false, hallInterior=null, hallLights=[];
+
+    function makeTownHallInterior(){
+      const g=new THREE.Group();
+      // کف بزرگ
+      const floor=new THREE.Mesh(new THREE.BoxGeometry(18,0.12,18),new THREE.MeshStandardMaterial({color:0x2e1065,roughness:0.7}));
+      floor.position.y=0.06;g.add(floor);
+      // فرش مرکزی
+      const carpet=new THREE.Mesh(new THREE.BoxGeometry(8,0.04,8),new THREE.MeshStandardMaterial({color:0x7c3aed,roughness:0.9}));
+      carpet.position.y=0.14;g.add(carpet);
+      const carpet2=new THREE.Mesh(new THREE.BoxGeometry(4,0.05,4),new THREE.MeshStandardMaterial({color:0xdb2777,roughness:0.85}));
+      carpet2.position.y=0.16;g.add(carpet2);
+      // دیوارها
+      const wallM=new THREE.MeshStandardMaterial({color:0xf3e8ff,roughness:0.65,side:THREE.DoubleSide});
+      const walls=[
+        [0,4,-9,18,8,0.3],[0,4,9,18,8,0.3],
+        [-9,4,0,0.3,8,18],[9,4,0,0.3,8,18]
+      ];
+      walls.forEach(([x,y,z,w,h,d])=>{
+        const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallM);
+        m.position.set(x,y,z);g.add(m);
+      });
+      // سقف
+      const ceil=new THREE.Mesh(new THREE.BoxGeometry(18.2,0.25,18.2),new THREE.MeshStandardMaterial({color:0xe9d5ff,roughness:0.5}));
+      ceil.position.y=8.1;g.add(ceil);
+      // لوستر مرکزی
+      const chand=new THREE.Mesh(new THREE.CylinderGeometry(0.15,1.2,0.6,12),new THREE.MeshStandardMaterial({color:0xfbbf24,metalness:0.5,roughness:0.25,emissive:0xf59e0b,emissiveIntensity:0.4}));
+      chand.position.set(0,7.4,0);g.add(chand);
+      for(let i=0;i<8;i++){
+        const ang=i/8*Math.PI*2;
+        const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(0.22),new THREE.MeshStandardMaterial({color:0xfce7f3,emissive:0xf0abfc,emissiveIntensity:0.5,transparent:true,opacity:0.9}));
+        crystal.position.set(Math.cos(ang)*1.1,6.9,Math.sin(ang)*1.1);g.add(crystal);
+      }
+      // سکوی مرکزی + سیاره
+      const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.6,2.0,0.8,16),new THREE.MeshStandardMaterial({color:0x4c1d95,metalness:0.3,roughness:0.4}));
+      pedestal.position.y=0.55;g.add(pedestal);
+      const planet=new THREE.Mesh(new THREE.SphereGeometry(1.3,24,20),new THREE.MeshStandardMaterial({color:0xa855f7,emissive:0x7c3aed,emissiveIntensity:0.35,roughness:0.45}));
+      planet.position.y=2.3;planet.name='hallPlanet';g.add(planet);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(1.9,0.08,8,40),new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xf59e0b,emissiveIntensity:0.3}));
+      ring.rotation.x=Math.PI/2.6;ring.position.y=2.3;g.add(ring);
+      // مجسمه‌ها
+      const statueMat=new THREE.MeshStandardMaterial({color:0xd6d3d1,metalness:0.15,roughness:0.4});
+      for(const [sx,sz] of [[-5.5,-5.5],[5.5,-5.5],[-5.5,5.5],[5.5,5.5]]){
+        const base=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.35,1.2),statueMat);base.position.set(sx,0.3,sz);g.add(base);
+        const body=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.45,1.8,8),statueMat);body.position.set(sx,1.35,sz);g.add(body);
+        const head=new THREE.Mesh(new THREE.SphereGeometry(0.38,10,8),statueMat);head.position.set(sx,2.5,sz);g.add(head);
+      }
+      // نیمکت‌ها
+      const benchMat=new THREE.MeshStandardMaterial({color:0x78350f,roughness:0.8});
+      for(const [bx,bz,rot] of [[-3,6.5,0],[3,6.5,0],[-3,-6.5,0],[3,-6.5,0],[6.5,-3,Math.PI/2],[6.5,3,Math.PI/2],[-6.5,-3,Math.PI/2],[-6.5,3,Math.PI/2]]){
+        const seat=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.25,0.7),benchMat);
+        seat.position.set(bx,0.55,bz);seat.rotation.y=rot;g.add(seat);
+        const back=new THREE.Mesh(new THREE.BoxGeometry(2.4,0.7,0.12),benchMat);
+        back.position.set(bx,0.95,bz+(rot?0:0.3));back.rotation.y=rot;g.add(back);
+      }
+      // تابلوهای اطلاعاتی روی دیوار
+      const boardColors=[0x38bdf8,0xf472b6,0xa3e635,0xfbbf24];
+      boardColors.forEach((col,i)=>{
+        const board=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.5,0.1),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.2}));
+        const side=i%2===0?-1:1;
+        if(i<2) board.position.set(side*4.5,4.2,-8.7);
+        else board.position.set(side*4.5,4.2,8.7);
+        g.add(board);
+        const frame=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.7,0.06),new THREE.MeshStandardMaterial({color:0x78350f}));
+        frame.position.copy(board.position);frame.position.z+=i<2?-0.05:0.05;g.add(frame);
+      });
+      // ستون‌های داخلی
+      const innerColMat=new THREE.MeshStandardMaterial({color:0xfbbf24,metalness:0.25,roughness:0.35});
+      for(const [cx,cz] of [[-4,-4],[4,-4],[-4,4],[4,4]]){
+        const c=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.4,7.8,10),innerColMat);
+        c.position.set(cx,4.0,cz);g.add(c);
+      }
+      // ویترین / قفسه
+      const shelfMat=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:0.5});
+      for(const sx of [-7.5,7.5]){
+        const shelf=new THREE.Mesh(new THREE.BoxGeometry(1.2,3.5,3.5),shelfMat);
+        shelf.position.set(sx,2.0,0);g.add(shelf);
+        for(let k=0;k<3;k++){
+          const item=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.5,0.5),new THREE.MeshStandardMaterial({color:[0xc084fc,0x22d3ee,0xf472b6][k],emissiveIntensity:0.2,emissive:[0xa855f7,0x06b6d4,0xdb2777][k]}));
+          item.position.set(sx,1.2+k*0.9, -1+k*0.8);g.add(item);
         }
-        if(i<n){const a=i*2;ids.push(a,a+2,a+1,a+1,a+2,a+3)}
       }
-      const g=new THREE.BufferGeometry();
-      g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-      g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-      g.setIndex(ids);g.computeVertexNormals();
-      const m=new THREE.Mesh(g,material);m.receiveShadow=true;scene.add(m);
+      // فواره کوچک کنار سکو
+      const fountainBase=new THREE.Mesh(new THREE.CylinderGeometry(1.0,1.2,0.4,16),new THREE.MeshStandardMaterial({color:0x64748b,roughness:0.5}));
+      fountainBase.position.set(-6.5,0.35,0);g.add(fountainBase);
+      const waterPool=new THREE.Mesh(new THREE.CylinderGeometry(0.85,0.85,0.15,16),new THREE.MeshStandardMaterial({color:0x38bdf8,transparent:true,opacity:0.7,roughness:0.15}));
+      waterPool.position.set(-6.5,0.55,0);g.add(waterPool);
+      // در خروجی (جلو)
+      const exitDoor=new THREE.Mesh(new THREE.BoxGeometry(2.6,3.4,0.15),new THREE.MeshStandardMaterial({color:0x7c3aed,emissive:0x6d28d9,emissiveIntensity:0.4}));
+      exitDoor.position.set(0,1.9,8.9);g.add(exitDoor);
+      return g;
     }
-    const stoneMat=new THREE.MeshStandardMaterial({map:stoneTex,roughness:0.95,side:THREE.DoubleSide});
-    const reach=o=>Math.sqrt((ISLAND_R-5)**2-o*o);
-    for(const o of [0,...LANES]) ribbon(t=>[t,o],-reach(o),reach(o),1.5,0.07,stoneMat);
-    for(const o of LANES) ribbon(t=>[o,t],-reach(o),reach(o),1.5,0.075,stoneMat);
 
-    const bank=new THREE.MeshStandardMaterial({color:0x8b7fb0,roughness:1,side:THREE.DoubleSide});
-    const stream=new THREE.MeshStandardMaterial({map:waterTex,roughness:0.15,emissive:0x0b3a66,side:THREE.DoubleSide});
-    ribbon(t=>[riverX(t),t],-ISLAND_R,ISLAND_R,4.2,0.03,bank);
-    ribbon(t=>[riverX(t),t],-ISLAND_R,ISLAND_R,3.2,0.05,stream);
+    function enterHall(){
+      if(isInHall) return;
+      // اگر داخل خونه بودی، اول بیرون بیا
+      if(isInside) exitInside();
+      clearHighlight();
+      isInHall=true;
+      hallInterior=makeTownHallInterior();
+      hallInterior.position.set(0,0.2,0);
+      scene.add(hallInterior);
+      // مخفی کردن بیرون تالار موقع داخل بودن
+      hallGroup.visible=false;
+      const hl1=new THREE.PointLight(0xfce7f3,2.2,28);hl1.position.set(0,7,0);scene.add(hl1);hallLights.push(hl1);
+      const hl2=new THREE.PointLight(0xfbbf24,1.6,18);hl2.position.set(0,5,4);scene.add(hl2);hallLights.push(hl2);
+      const hl3=new THREE.PointLight(0x67e8f9,1.2,16);hl3.position.set(-5,4,-3);scene.add(hl3);hallLights.push(hl3);
+      const hl4=new THREE.PointLight(0xc084fc,1.0,14);hl4.position.set(5,3.5,3);scene.add(hl4);hallLights.push(hl4);
+      // دوربین آزاد داخل تالار بزرگ
+      controls.minDistance=1.5;controls.maxDistance=14;
+      controls.minPolarAngle=0.15;controls.maxPolarAngle=Math.PI/1.85;
+      controls.enablePan=true;
+      houseCenter=null;
+      animateCam(new THREE.Vector3(0,5,11),new THREE.Vector3(0,2.5,0));
+      document.getElementById('enter-house-btn').textContent='🚪 خروج از تالار';
+      document.getElementById('hall-btn').style.display='none';
+      document.getElementById('custom-btn').style.display='none';
+      infoBar.classList.add('visible');
+      document.getElementById('info-title').textContent='🏛️ تالار شهر';
+      document.getElementById('info-sub').textContent='فضای بزرگ عمومی — بچرخ و کاوش کن';
+      showToast('وارد تالار شهر شدی 🏛️');
+    }
 
-    // پل چوبی هر جا کوچه از رودخانه رد می‌شود
-    const woodMat=new THREE.MeshStandardMaterial({color:0x9a5b2e,roughness:0.8});
-    for(const z of [0,...LANES]){
-      const x=riverX(z), y=groundY(x,z);
-      for(const [w,h,d,dy,dz] of [[5,0.18,1.7,0.18,0],[5,0.1,0.12,0.65,0.8],[5,0.1,0.12,0.65,-0.8]]){
-        const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),woodMat);
-        b.position.set(x,y+dy,z+dz);b.castShadow=true;scene.add(b);
+    function exitHall(){
+      if(!isInHall) return;
+      isInHall=false;
+      if(hallInterior){scene.remove(hallInterior);hallInterior=null}
+      hallLights.forEach(l=>scene.remove(l));hallLights=[];
+      hallGroup.visible=true;
+      controls.minDistance=defaultLimits.minDistance;
+      controls.maxDistance=defaultLimits.maxDistance;
+      controls.minPolarAngle=defaultLimits.minPolarAngle;
+      controls.maxPolarAngle=defaultLimits.maxPolarAngle;
+      controls.enablePan=true;
+      animateCam(new THREE.Vector3(0,18,28),new THREE.Vector3(0,2,0));
+      document.getElementById('enter-house-btn').textContent='🚪 ورود به داخل';
+      document.getElementById('hall-btn').style.display='';
+      if(currentUser){
+        document.getElementById('custom-btn').style.display='inline-block';
+        document.getElementById('info-title').textContent='@'+currentUser;
+        document.getElementById('info-sub').textContent=currentIndex>=0?('خانه شماره '+(currentIndex+1)):'';
+        if(currentIndex>=0) highlightHouse(currentIndex, currentCustom);
+      } else {
+        document.getElementById('info-title').textContent='کاوش آزاد';
+        document.getElementById('info-sub').textContent='روی تالار کلیک کن یا دکمه را بزن';
       }
+      showToast('از تالار خارج شدی');
     }
 
     // Instanced houses (dim by default)
@@ -353,35 +521,26 @@
     wallMesh.count=count;roofMesh.count=count;
     scene.add(wallMesh);scene.add(roofMesh);
 
-    // Forest
-    function freeSpot(x,z){
-      if(Math.abs(x-riverX(z))<2.8||Math.abs(z)<1.5) return false;
-      if(LANES.some(o=>Math.abs(x-o)<1.4||Math.abs(z-o)<1.4)) return false;
-      return positions.every(p=>(p.x-x)**2+(p.z-z)**2>4.4);
+    // Trees
+    const trunkGeo=new THREE.CylinderGeometry(0.12,0.18,1.4,5);
+    const leafGeo=new THREE.SphereGeometry(0.9,6,5);
+    const trunkMat=new THREE.MeshStandardMaterial({color:0x78350f});
+    const leafMat=new THREE.MeshStandardMaterial({color:0x16a34a});
+    const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,120);
+    const leaves=new THREE.InstancedMesh(leafGeo,leafMat,120);
+    for(let i=0;i<120;i++){
+      const ang=rand()*Math.PI*2;
+      const r=10+rand()*(ISLAND_R-16);
+      const x=Math.cos(ang)*r,z=Math.sin(ang)*r;
+      const dist=Math.sqrt(x*x+z*z);
+      const e=Math.max(0,1-dist/ISLAND_R);
+      const y=Math.sin(x*0.1)*Math.cos(z*0.12)*1.1*e*e+0.08;
+      dummy.position.set(x,y+0.7,z);dummy.scale.setScalar(0.6+rand()*0.5);dummy.rotation.y=rand()*Math.PI;dummy.updateMatrix();
+      trunks.setMatrixAt(i,dummy.matrix);
+      dummy.position.set(x,y+1.75,z);dummy.updateMatrix();
+      leaves.setMatrixAt(i,dummy.matrix);
     }
-    const spots=[];
-    for(let tries=0;tries<12000&&spots.length<900;tries++){
-      const ang=rand()*Math.PI*2, r=Math.sqrt(rand())*(ISLAND_R-2);
-      const x=Math.cos(ang)*r, z=Math.sin(ang)*r;
-      if(freeSpot(x,z) && spots.every(s=>(s.x-x)**2+(s.z-z)**2>1.4))
-        spots.push({x,z,size:r>ISLAND_R-11?0.9+rand()*0.6:0.45+rand()*0.3});
-    }
-    const LEAF_COLORS=[0x3b82f6,0x6366f1,0x8b5cf6,0xa855f7,0x22d3ee,0x7c3aed].map(c=>new THREE.Color(c));
-    const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12,0.18,1.4,5),new THREE.MeshStandardMaterial({color:0x5b3a29}),spots.length);
-    const leafMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.7,flatShading:true});
-    const round=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.9,0),leafMat,spots.length);
-    const pine=new THREE.InstancedMesh(new THREE.ConeGeometry(0.8,2,6),leafMat,spots.length);
-    let rounds=0,pines=0;
-    spots.forEach(({x,z,size},i)=>{
-      const y=groundY(x,z);
-      dummy.scale.setScalar(size);dummy.rotation.y=rand()*Math.PI;
-      dummy.position.set(x,y+0.7*size,z);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
-      const isPine=rand()<0.4, mesh=isPine?pine:round, k=isPine?pines++:rounds++;
-      dummy.position.y=y+1.8*size;dummy.updateMatrix();mesh.setMatrixAt(k,dummy.matrix);
-      mesh.setColorAt(k,LEAF_COLORS[Math.floor(rand()*LEAF_COLORS.length)]);
-    });
-    round.count=rounds;pine.count=pines;dummy.scale.setScalar(1);
-    scene.add(trunks,round,pine);
+    scene.add(trunks);scene.add(leaves);
 
     // ========== DETAILED HOUSE + INTERIOR ==========
     let userHouse=null, glowLight=null, ringMesh=null, currentIndex=-1, currentUser=null, isInside=false;
@@ -410,20 +569,20 @@
       houseCenter=null;
     }
 
-    function makeLabel(name, idx, vip){
+    function makeLabel(name, idx){
       const c=document.createElement('canvas');c.width=512;c.height=112;
       const x=c.getContext('2d');
-      x.fillStyle=vip?'#fbbf24':'rgba(18,8,36,.85)';x.fillRect(0,0,512,112);
-      x.fillStyle=vip?'#2a1600':'#f5d0fe';x.textAlign='center';x.textBaseline='middle';x.direction='ltr';
+      x.fillStyle='rgba(18,8,36,.85)';x.fillRect(0,0,512,112);
+      x.fillStyle='#f5d0fe';x.textAlign='center';x.textBaseline='middle';x.direction='ltr';
       x.font='bold 40px sans-serif';
-      x.fillText((vip?'👑 ':'')+'@'+name+'  #'+(idx+1),256,56,490);
+      x.fillText('@'+name+'  #'+(idx+1),256,56,490);
       const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
       const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
       sp.scale.set(3.2,0.7,1);
       return sp;
     }
 
-    function makeDetailedHouse(custom, withLabel=true, vip=!!db[currentUser]?.vip){
+    function makeDetailedHouse(custom, withLabel=true){
       const g=new THREE.Group();
       const wallCol=WALL_COLORS[custom.wall]||WALL_COLORS[0];
       const roofCol=ROOF_COLORS[custom.roof]||ROOF_COLORS[0];
@@ -469,34 +628,8 @@
       const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8),new THREE.MeshStandardMaterial({color:lightCol,emissive:lightCol,emissiveIntensity:0.9}));
       bulb.position.set(0.55,1.35,0.95);g.add(bulb);
 
-      const house=vip?makeLuxury(g):g;
-      if(withLabel && currentUser){const l=makeLabel(currentUser,currentIndex,vip);l.position.y=vip?5:3;house.add(l)}
-      return house;
-    }
-
-    // قصر لوکس: همان خانه، بزرگ‌تر، با برج و تاج طلایی و ستون نور
-    function makeLuxury(base){
-      const gold=new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xb45309,emissiveIntensity:0.6,metalness:0.4,roughness:0.3});
-      const marble=new THREE.MeshStandardMaterial({color:0xf8fafc,roughness:0.35});
-      const violet=new THREE.MeshStandardMaterial({color:0x7c3aed,emissive:0x4c1d95,roughness:0.4});
-      const beam=new THREE.MeshStandardMaterial({color:0xfde68a,emissive:0xfbbf24,transparent:true,opacity:0.22,depthWrite:false});
-      const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat.clone());m.position.set(x,y,z);m.castShadow=!mat.transparent;base.add(m);return m};
-      add(new THREE.BoxGeometry(2.8,0.14,2.6),marble,0,0.07,0);
-      add(new THREE.BoxGeometry(1,0.08,0.4),marble,0,0.04,1.45);
-      add(new THREE.BoxGeometry(1.95,0.1,1.95),gold,0,1.36,0);
-      for(const x of [-1.1,1.1]){
-        add(new THREE.CylinderGeometry(0.33,0.36,2,10),marble,x,1,-0.55);
-        add(new THREE.ConeGeometry(0.48,0.8,10),violet,x,2.4,-0.55);
-        add(new THREE.SphereGeometry(0.1,8,8),gold,x,2.9,-0.55);
-        add(new THREE.CylinderGeometry(0.08,0.08,1.2,8),gold,x*0.8,0.7,1.15);
-        add(new THREE.SphereGeometry(0.14,8,8),gold,x*0.8,1.4,1.15);
-      }
-      add(new THREE.SphereGeometry(0.2,10,10),gold,0,2.55,0);
-      add(new THREE.TorusGeometry(0.45,0.05,6,24),gold,0,2.85,0).rotation.x=Math.PI/2;
-      add(new THREE.CylinderGeometry(0.12,0.3,6,10,1,true),beam,0,5.6,0);
-      base.scale.setScalar(1.35);
-      const outer=new THREE.Group();outer.add(base);
-      return outer;
+      if(withLabel && currentUser){const l=makeLabel(currentUser,currentIndex);l.position.y=3;g.add(l)}
+      return g;
     }
 
     function makeInterior(p, custom){
@@ -659,24 +792,24 @@
         const p=positions[rec.idx];
         if(!p||rec.idx===currentIndex) continue;
         setSimpleHouse(rec.idx,false);
-        const house=makeDetailedHouse({...defaultCustom(),...rec.custom},false,!!rec.vip);
+        const house=makeDetailedHouse({...defaultCustom(),...rec.custom},false);
         house.position.set(p.x,p.y,p.z);house.rotation.y=p.rot;house.updateMatrixWorld(true);
         house.traverse(m=>{
           if(!m.isMesh) return;
-          const mt=m.material, key=[mt.color.getHex(),mt.emissive.getHex(),mt.roughness,mt.opacity].join();
+          const mt=m.material, key=[mt.color.getHex(),mt.emissive.getHex(),mt.roughness].join();
           if(!buckets.has(key)) buckets.set(key,{material:mt,geos:[]});
           else if(buckets.get(key).material!==mt) mt.dispose();
           buckets.get(key).geos.push(m.geometry.clone().applyMatrix4(m.matrixWorld));
           m.geometry.dispose();
         });
-        const l=makeLabel(name,rec.idx,rec.vip);
-        l.position.set(p.x,p.y+(rec.vip?5:3),p.z);l.scale.multiplyScalar(0.75);
+        const l=makeLabel(name,rec.idx);
+        l.position.set(p.x,p.y+3,p.z);l.scale.multiplyScalar(0.75);
         scene.add(l);claimedMarks.push(l);
       }
       buckets.forEach(({material,geos})=>{
         const mesh=new THREE.Mesh(mergeGeometries(geos),material);
         geos.forEach(g=>g.dispose());
-        mesh.castShadow=!material.transparent;scene.add(mesh);claimedMarks.push(mesh);
+        mesh.castShadow=true;scene.add(mesh);claimedMarks.push(mesh);
       });
       wallMesh.instanceMatrix.needsUpdate=true;roofMesh.instanceMatrix.needsUpdate=true;
     }
@@ -771,6 +904,7 @@
       if(!/^[a-z0-9._]{2,30}$/.test(username)){showToast('آیدی معتبر نیست');usernameInput.focus();return}
       if(busy) return; busy=true;
       try{
+        if(isInHall){ isInHall=false; if(hallInterior){scene.remove(hallInterior);hallInterior=null} hallLights.forEach(l=>scene.remove(l));hallLights=[]; hallGroup.visible=true; }
         db=await loadData();
         const {rec,isNew}=await api('enter',{username,mode});
         db[username]=rec;
@@ -778,6 +912,9 @@
         const saved=readSession();
         if(saved.user===username && saved.token){authToken=saved.token;unlocked=true}
         customPanel.classList.remove('visible');
+        controls.enablePan=true;
+        controls.minDistance=defaultLimits.minDistance;
+        controls.maxDistance=defaultLimits.maxDistance;
         highlightHouse(rec.idx,rec.custom);
         currentIndex=rec.idx;
         refreshClaimedLights();
@@ -785,6 +922,8 @@
         document.getElementById('info-title').textContent='@'+username;
         document.getElementById('info-sub').textContent='خانه شماره '+(rec.idx+1);
         document.getElementById('custom-btn').style.display='inline-block';
+        document.getElementById('hall-btn').style.display='';
+        document.getElementById('enter-house-btn').textContent='🚪 ورود به داخل';
         showToast(isNew?'خانه جدید ساخته شد':'خوش اومدی '+username+'!');
         if(isNew){writeSession({user:username});askPassword()}
       }catch(e){console.error(e);showToast(e.message)}
@@ -834,18 +973,26 @@
     document.getElementById('create-btn').onclick=()=>enterAsUser(usernameInput.value,'create');
     usernameInput.addEventListener('keydown',e=>{if(e.key==='Enter')enterAsUser(usernameInput.value)});
     document.getElementById('guest-btn').onclick=()=>{
+      if(isInHall) exitHall();
       clearHighlight();currentUser=null;currentIndex=-1;unlocked=false;isInside=false;passPanel.classList.add('hidden');
       document.getElementById('custom-btn').style.display='none';
+      document.getElementById('hall-btn').style.display='';
+      document.getElementById('enter-house-btn').textContent='🚪 ورود به داخل';
       loginPanel.classList.add('hidden');infoBar.classList.add('visible');
       document.getElementById('info-title').textContent='حالت مهمان';
-      document.getElementById('info-sub').textContent='داره کاوش می‌کنی';
-      animateCam(new THREE.Vector3(0,38,65),new THREE.Vector3(0,1,0));
+      document.getElementById('info-sub').textContent='آزاد بچرخ — روی تالار کلیک کن';
+      controls.enablePan=true;
+      controls.minDistance=defaultLimits.minDistance;
+      controls.maxDistance=defaultLimits.maxDistance;
+      animateCam(new THREE.Vector3(0,38,65),new THREE.Vector3(0,2,0));
       refreshClaimedLights();
     };
     document.getElementById('logout-btn').onclick=()=>{
       writeSession(null);history.replaceState(null,'',location.pathname);
+      if(isInHall) exitHall();
       clearHighlight();currentUser=null;currentIndex=-1;isInside=false;unlocked=false;passPanel.classList.add('hidden');
       document.getElementById('custom-btn').style.display='none';
+      document.getElementById('hall-btn').style.display='';
       customPanel.classList.remove('visible');
       infoBar.classList.remove('visible');loginPanel.classList.remove('hidden');
       usernameInput.value='';
@@ -853,8 +1000,13 @@
     };
 
     document.getElementById('enter-house-btn').onclick=()=>{
-      if(currentIndex<0){showToast('اول خونه‌ات رو انتخاب کن');return}
+      if(isInHall){ exitHall(); return; }
+      if(currentIndex<0){showToast('اول خونه‌ات رو انتخاب کن یا برو تالار');return}
       if(!isInside) enterInside(); else exitInside();
+    };
+    document.getElementById('hall-btn').onclick=()=>{
+      if(isInHall) exitHall();
+      else enterHall();
     };
 
     document.getElementById('custom-btn').onclick=()=>{
@@ -864,7 +1016,7 @@
     document.getElementById('close-custom-btn').onclick=revertCustom;
     document.getElementById('save-custom-btn').onclick=async ()=>{
       if(!currentUser||!unlocked) return;
-      const rec={...db[currentUser],idx:currentIndex,custom:{...currentCustom}};
+      const rec={idx:currentIndex,custom:{...currentCustom}};
       try{
         await api('save',{username:currentUser,custom:rec.custom,token:authToken});
         db[currentUser]=rec;
@@ -882,6 +1034,24 @@
     };
     document.getElementById('daynight-btn').onclick=()=>setDayNight(!isNight);
 
+    // کلیک آزاد روی تالار (بدون قفل روی خانه)
+    const raycaster=new THREE.Raycaster();
+    const pointerNDC=new THREE.Vector2();
+    let pointerDownPos=null;
+    renderer.domElement.addEventListener('pointerdown',e=>{
+      pointerDownPos={x:e.clientX,y:e.clientY};
+    });
+    renderer.domElement.addEventListener('pointerup',e=>{
+      if(!pointerDownPos||isInHall||isInside) return;
+      const dx=e.clientX-pointerDownPos.x, dy=e.clientY-pointerDownPos.y;
+      if(dx*dx+dy*dy>36) return; // درگ بوده، کلیک نیست
+      pointerNDC.x=(e.clientX/innerWidth)*2-1;
+      pointerNDC.y=-(e.clientY/innerHeight)*2+1;
+      raycaster.setFromCamera(pointerNDC,camera);
+      const hits=raycaster.intersectObjects(hallClickMeshes,false);
+      if(hits.length) enterHall();
+    });
+
     // Init
     (async ()=>{
       try{db = await loadData()}catch(e){console.error(e);showToast('خطا در اتصال ('+e.message+')')}
@@ -895,7 +1065,6 @@
     function animate(){
       requestAnimationFrame(animate);
       controls.update();
-      waterTex.offset.y-=0.003;
       if(isInside && houseCenter){
         const dist=camera.position.distanceTo(houseCenter);
         if(dist>0.9){
@@ -926,6 +1095,13 @@
       claimedLights.forEach((l,i)=>{
         l.intensity = 1.2 + Math.sin(t*1.8 + i)*0.35;
       });
+      // تالار: چرخش سیاره و نورها
+      if(hallGlow) hallGlow.intensity=2.2+Math.sin(t*1.6)*0.4;
+      if(isInHall && hallInterior){
+        const planet=hallInterior.getObjectByName('hallPlanet');
+        if(planet) planet.rotation.y=t*0.35;
+        hallLights.forEach((l,i)=>{ l.intensity=(1.4+i*0.2)+Math.sin(t*1.4+i)*0.3; });
+      }
       renderer.render(scene,camera);
     }
     window.addEventListener('resize',()=>{
